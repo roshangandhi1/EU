@@ -37,6 +37,7 @@ const PATHS = {
   alert: <><Path d="M12 4 2.8 19.5h18.4z" /><Path d="M12 10v4.5M12 17.2v.1" /></>,
   info: <><Circle cx="12" cy="12" r="9" /><Path d="M12 11v5.5M12 7.8v.1" /></>,
   search: <><Circle cx="11" cy="11" r="6.5" /><Path d="m16 16 4.5 4.5" /></>,
+  pencil: <><Path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><Path d="m13.5 6.5 4 4" /></>,
   compass: <><Circle cx="12" cy="12" r="9" /><Path d="m15.5 8.5-2 5-5 2 2-5z" /></>,
   receipt: <><Path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z" /><Path d="M9 8h6M9 12h6M9 16h3" /></>,
 } satisfies Record<string, ReactNode>;

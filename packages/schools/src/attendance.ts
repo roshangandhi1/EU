@@ -117,3 +117,38 @@ export function planRegister(
   for (const a of existing) if (!absent.has(a.studentId)) ops.push({ op: "void_absence", absenceId: a.id });
   return ops;
 }
+
+export interface DayAverage {
+  date: string;
+  /** Classes counted (whole school, or the one class asked for) and how many have their roll done. */
+  classes: number;
+  taken: number;
+  enrolled: number;
+  present: number;
+  /** present ÷ enrolled over the classes whose roll is done; null when none is done. */
+  percent: number | null;
+}
+
+/**
+ * Average attendance for a day, worked out from the rolls: pupils present divided by pupils enrolled,
+ * counting only classes whose roll (appel) was taken that day, so a class not yet entered never
+ * lowers the average. Pass classIds for one class (or a few); leave it out for the whole school.
+ */
+export function dayAverage(
+  date: string,
+  classIds: readonly string[],
+  enrolments: readonly Synced<Enrolment>[],
+  absences: readonly Synced<Absence>[],
+  registers: readonly Synced<RegisterTaken>[],
+  years?: readonly Pick<Synced<AcademicYear>, "id" | "endsOn">[],
+): DayAverage {
+  let taken = 0, enrolled = 0, present = 0;
+  for (const id of classIds) {
+    const d = classDay(id, date, enrolments, absences, registers, years);
+    if (!d.taken) continue;
+    taken++;
+    enrolled += d.enrolled;
+    present += d.present;
+  }
+  return { date, classes: classIds.length, taken, enrolled, present, percent: enrolled > 0 ? (present / enrolled) * 100 : null };
+}

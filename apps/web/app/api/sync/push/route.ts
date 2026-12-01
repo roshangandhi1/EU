@@ -15,7 +15,13 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({ error: "invalid_request" }, 400);
   const { principal } = auth;
   const deviceId = principal.deviceId ?? `web:${principal.user.id}`;
-  const res = await handlePush({ db: db(), user: principal.user, deviceId, permissions, entities }, parsed.data);
+  // Marks typed on a phone also need "Enter marks on the phone" (Admin > Settings); the web grid does not.
+  const phone = principal.kind === "device";
+  const offPhone = (m: (typeof parsed.data.mutations)[number]) =>
+    phone && m.entity === "school.mark" && !permissions.can(principal.user, "marks.mobile", { stream: "schools", siteId: m.scopeId ?? null });
+  const refused = parsed.data.mutations.filter(offPhone);
+  const res = await handlePush({ db: db(), user: principal.user, deviceId, permissions, entities }, { ...parsed.data, mutations: parsed.data.mutations.filter((m) => !offPhone(m)) });
+  if (refused.length) res.results.push(...refused.map((m) => ({ mutationId: m.mutationId, status: "rejected" as const, reason: "forbidden" })));
   if (principal.deviceId) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db() as any)

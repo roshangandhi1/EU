@@ -137,4 +137,12 @@ describe("planImport", () => {
     const plan = planImport(d, file, opts, new Set(["s1"]));
     expect(plan[0]!.status).toBe("ready");
   });
+  it("matches and shows a class's own code from Setup (CPPA, 1HP)", () => {
+    const c = (id: string, level: number, section: string, code: string | null = null) => ({ id, level, section, shift: "morning" as const, academicYearId: "y1", voidedAt: null, code });
+    const coded = [c("c1a", 1, "A"), c("c1b", 1, "B"), c("cppa", 1, "P", "CPPA"), c("hp", 9, "A", "1HP")];
+    expect(matchClass("CPPA", coded, "y1")).toEqual({ id: "cppa" });
+    expect(matchClass("1hp", coded, "y1")).toEqual({ id: "hp" });
+    expect(matchClass("1B", coded, "y1")).toEqual({ id: "c1b" });
+    expect(classCode(coded.find((c) => c.id === "cppa")!, coded, "fr")).toBe("CPPA");
+  });
 });

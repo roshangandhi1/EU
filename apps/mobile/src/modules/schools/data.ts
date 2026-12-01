@@ -1,6 +1,6 @@
 import { registerNamespace } from "@eu/core/i18n";
 import type {
-  AcademicYear, Absence, DeviceTag, Enrolment, Exemption, FeeItem, Payment, ReceiptBook, RegisterTaken, School, SchoolClass, Student, Synced,
+  AcademicYear, Absence, DeviceTag, Enrolment, Exemption, FeeItem, GradingScheme, Mark, Measurement, Payment, ReceiptBook, RegisterTaken, School, SchoolClass, Student, Subject, Synced,
 } from "@eu/schools/mobile";
 import { schoolsEn, schoolsFr } from "@eu/schools/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,6 +25,11 @@ export interface SchoolData {
   receiptBooks: Local<ReceiptBook>[];
   payments: Local<Payment>[];
   deviceTags: Local<DeviceTag>[];
+  measurements: Local<Measurement>[];
+  /** Marks, and the school's (or the programme's) grading schemes and subjects. */
+  marks: Local<Mark>[];
+  gradingSchemes: Local<GradingScheme>[];
+  subjects: Local<Subject>[];
 }
 
 /** Today in Haut-Lomami (UTC+2), as YYYY-MM-DD. */
@@ -36,9 +41,9 @@ function norm<T>(r: Record<string, unknown>): Local<T> {
   return { deviceTime: new Date().toISOString(), serverTime: null, voidedAt: null, ...r } as unknown as Local<T>;
 }
 
-async function all<T>(session: Session, entity: string, siteId?: string): Promise<Local<T>[]> {
+async function all<T>(session: Session, entity: string, siteId?: string, withProgramme = false): Promise<Local<T>[]> {
   const rows = await session.client.list(entity);
-  return rows.filter((r) => !siteId || r.scopeId === siteId).map((r) => norm<T>(r));
+  return rows.filter((r) => !siteId || r.scopeId === siteId || (withProgramme && r.scopeId === "schools")).map((r) => norm<T>(r));
 }
 
 export async function listSchools(session: Session): Promise<Local<School>[]> {
@@ -47,7 +52,7 @@ export async function listSchools(session: Session): Promise<Local<School>[]> {
 
 export async function loadSchool(session: Session, school: Local<School>): Promise<SchoolData> {
   const id = school.siteId;
-  const [years, classes, students, enrolments, absences, registers, feeItems, exemptions, receiptBooks, payments, deviceTags] = await Promise.all([
+  const [years, classes, students, enrolments, absences, registers, feeItems, exemptions, receiptBooks, payments, deviceTags, measurements, marks, gradingSchemes, subjects] = await Promise.all([
     all<AcademicYear>(session, "school.academic_year", id),
     all<SchoolClass>(session, "school.class", id),
     all<Student>(session, "school.student", id),
@@ -59,8 +64,12 @@ export async function loadSchool(session: Session, school: Local<School>): Promi
     all<ReceiptBook>(session, "school.receipt_book", id),
     all<Payment>(session, "school.payment", id),
     all<DeviceTag>(session, "school.device_tag", id),
+    all<Measurement>(session, "school.measurement", id),
+    all<Mark>(session, "school.mark", id),
+    all<GradingScheme>(session, "school.grading_scheme", id, true),
+    all<Subject>(session, "school.subject", id, true),
   ]);
-  return { school, years, classes, students, enrolments, absences, registers, feeItems, exemptions, receiptBooks, payments, deviceTags };
+  return { school, years, classes, students, enrolments, absences, registers, feeItems, exemptions, receiptBooks, payments, deviceTags, measurements, marks, gradingSchemes, subjects };
 }
 
 /**

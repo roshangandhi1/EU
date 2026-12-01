@@ -273,10 +273,10 @@ export default async function Setup({ params, searchParams }: { params: Promise<
         <Section id="classes" flush icon="users" title={tr("setup.classes")} description={tr("ux.classesDesc")} count={classes.length}>
           <Flash sp={sp} tr={tr} section="classes" />
           <Table flush rows={classes} rowKey={(r) => r.id} empty={tr("ux.noneYet")} emptyIcon="users" columns={[
-            { key: "c", header: tr("common.class"), render: (r) => <strong>{classLabel(r, tr, LV)}</strong> },
+            { key: "c", header: tr("common.class"), render: (r) => <><strong>{classLabel(r, tr, LV)}</strong>{r.code && <span className="muted"> · {r.code}</span>}</> },
             { key: "y", header: tr("feeGrid.year"), render: (r) => years.find((y) => y.id === r.academicYearId)?.label ?? "" },
             { key: "r", header: tr("setup.classroom"), render: (r) => rooms.find((x) => x.id === r.classroomId)?.name ?? <span className="muted">—</span> },
-            { key: "x", header: "", shrink: true, render: (r) => rowActions("classes", "school.class", r.id) },
+            { key: "x", header: "", shrink: true, render: (r) => (can(me, "class.configure", p.siteId) ? rowActions("classes", "school.class", r.id) : null) },
           ]} rowClass={editRow} />
           {years.length === 0 ? needYear : (() => {
             const fields = (r?: (typeof classes)[number]) => <>
@@ -285,8 +285,12 @@ export default async function Setup({ params, searchParams }: { params: Promise<
               <Field span={4} label={tr("setup.section")} hint={tr("ux.sectionHint")} error={tr("err.setup.section")}><input name="section" defaultValue={r?.section ?? "A"} maxLength={2} pattern="[A-Za-z]{1,2}" required style={{ textTransform: "uppercase" }} /></Field>
               <Field span={4} label={tr("common.shift")}><select name="shift" defaultValue={r?.shift}><option value="morning">{tr("shift.morning")}</option><option value="afternoon">{tr("shift.afternoon")}</option></select></Field>
               <Field span={4} label={tr("setup.classroom")} optional={optional}><select name="classroomId" defaultValue={r?.classroomId ?? ""}><option value="">—</option>{rooms.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+              <Field span={4} label={tr("fb.classCode")} optional={optional} hint={tr("fb.classCodeHint")} error={tr("err.setup.classCode")}><input name="code" defaultValue={r?.code ?? ""} maxLength={12} pattern="[A-Za-z0-9]{1,12}" style={{ textTransform: "uppercase" }} /></Field>
+              <Field span={8} label={tr("fb.className")} optional={optional} hint={tr("fb.classNameHint")}><input name="name" defaultValue={r?.name ?? ""} maxLength={80} /></Field>
             </>;
             const r = under(classes);
+            // Changing the class list is its own right (Admin > Settings: "class.configure").
+            if (!can(me, "class.configure", p.siteId)) return null;
             return r ? editForm("classes", r.id, A.editClass, fields(r)) : add("classes", tr("ux.addClass"), classes.length === 0, A.addClass, fields());
           })()}
         </Section>

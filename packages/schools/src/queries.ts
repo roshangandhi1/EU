@@ -144,7 +144,7 @@ export function updateMutation(
 // ---- Server-side payment rules (SEC-6/DATA-16), run by the sync engine for phone and web alike. ----
 
 /** Reason codes a refused payment comes back with (the fees screens translate them). */
-export const PAYMENT_REJECT_REASONS = ["receipt_code_school", "receipt_code_taken", "paper_receipt_required", "student_not_in_school", "fee_item_not_in_school", "not_in_assigned_book", "already_used"] as const;
+export const PAYMENT_REJECT_REASONS = ["correction_mismatch", "receipt_code_school", "receipt_code_taken", "paper_receipt_required", "student_not_in_school", "fee_item_not_in_school", "not_in_assigned_book", "already_used"] as const;
 export type PaymentRejectReason = (typeof PAYMENT_REJECT_REASONS)[number];
 
 /**
@@ -160,7 +160,20 @@ export async function validatePayment(
 ): Promise<PaymentRejectReason | undefined> {
   if (change.op !== "insert") return undefined;
   const tx = ctx.tx as AnyDb;
-  const f = change.fields as { studentId: string; receiptNumber: number | null; receiptCode?: string | null; feeItemIds: string[] };
+  const f = change.fields as { studentId: string; receiptNumber: number | null; receiptCode?: string | null; feeItemIds: string[]; amount: number; correctsId?: string | null };
+  // A date correction (S10): re-issues a cancelled payment with a new date. It must copy that payment
+  // exactly (pupil, amount, items, both receipt numbers), so it keeps its receipts without new checks.
+  if (f.correctsId) {
+    if (!ctx.can("payment.redate")) return "correction_mismatch";
+    const [orig] = await tx.select().from(t.schoolPayments)
+      .where(and(eq(t.schoolPayments.id, f.correctsId), eq(t.schoolPayments.scopeId, change.scopeId))).limit(1);
+    const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+    if (!orig || !orig.voidedAt || orig.studentId !== f.studentId || orig.amount !== f.amount || (orig.receiptCode ?? null) !== (f.receiptCode ?? null)
+      || (orig.receiptNumber ?? null) !== (f.receiptNumber ?? null) || !same(orig.feeItemIds ?? [], f.feeItemIds)) return "correction_mismatch";
+    const [again] = await tx.select({ id: t.schoolPayments.id }).from(t.schoolPayments)
+      .where(and(eq(t.schoolPayments.scopeId, change.scopeId), eq(t.schoolPayments.correctsId, f.correctsId))).limit(1);
+    return again ? "correction_mismatch" : undefined;
+  }
   const [st] = await tx
     .select({ id: t.schoolStudents.id })
     .from(t.schoolStudents)
