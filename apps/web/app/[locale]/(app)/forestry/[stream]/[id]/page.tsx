@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { isLocale, t, type Locale } from "@eu/core/i18n";
-import { fa, plantingRules, plantsOnLine, speciesLabel, speciesName, type ForestryStream, type SpeciesOption } from "@eu/forestry";
+import { fa, plantedArea, plantingRules, plantsOfEvent, speciesLabel, speciesName, type ForestryStream, type SpeciesOption } from "@eu/forestry";
 import { plots } from "@eu/forestry/db/schema";
 import { featureCollection } from "@eu/maps";
 import { MapView } from "@eu/maps/web";
@@ -17,7 +17,7 @@ import { NoAccess } from "@/components/no-access";
 import { ModalEdit } from "@/components/modal-edit";
 import { Icon } from "@/components/icons";
 import { Adder, Chip, ChoiceGroup, ConfirmButton, Field, Fields, FormFooter, Notice, PageHeader, Section, SubmitButton, Table } from "@/components/ui";
-import { PerHaInput } from "./per-ha-input";
+import { PerHaFields } from "./per-ha-input";
 import { addPlantingAction, approveBoundaryAction, deletePlantingAction, editPlantingAction, updatePlotAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ function Thumbs({ ids }: { ids: string[] }) {
   return <span className="thumbs">{ids.map((id) => <a key={id} href={`/api/files/${id}`} target="_blank" rel="noreferrer"><img src={`/api/files/${id}`} alt="" loading="lazy" /></a>)}</span>;
 }
 
-type PlantingDefaults = { plantedOn: string; counts: Record<string, number>; gap: boolean; team: string; notes: string };
+type PlantingDefaults = { plantedOn: string; counts: Record<string, number>; gap: boolean; team: string; notes: string; areaHa?: number | null };
 
 /**
  * The planting fields, shared by "Log a planting" and "Edit planting": one figure per species, like
@@ -59,14 +59,16 @@ function PlantingFields({ fo, f, today, species, v, k, perHa, areaHa, replacemen
       ) : null}
       <p className="fgroup s12" style={{ gridColumn: "1 / -1", margin: "4px 0 0" }}>
         {fo(perHa ? "pl.per_ha" : "pl.counts")} <span className="muted small">· {perHa
-          ? (areaHa > 0 ? fo("pl.per_ha_hint", { ha: fmtNum(areaHa, locale, 2) }) : fo("pl.per_ha_no_area"))
+          ? (areaHa > 0 ? fo("pl.per_ha_hint2") : fo("pl.per_ha_no_area"))
           : fo("pl.counts_hint")}</span>
       </p>
-      {species.map((x) => (
+      {perHa ? (
+        <PerHaFields species={species.map((x) => ({ key: x.key, label: speciesLabel(x, locale) }))} defaults={v.counts} plotAreaHa={areaHa}
+          defaultAreaHa={v.areaHa ?? areaHa} locale={locale}
+          labels={{ area: fo("pl.area_planted"), areaHint: fo("pl.area_planted_hint"), unit: fo("pl.per_ha_unit"), total: fo("pl.total_short"), optional: f("optional") }} />
+      ) : species.map((x) => (
         <Field key={x.key} span={4} label={<em>{speciesLabel(x, locale)}</em>} optional={f("optional")}>
-          {perHa
-            ? <PerHaInput name={`perha:${x.key}`} defaultValue={v.counts[x.key]} areaHa={areaHa} locale={locale} unit={fo("pl.per_ha_unit")} totalLabel={fo("pl.total_short")} />
-            : <input name={`count:${x.key}`} inputMode="numeric" pattern="[0-9 ]*" defaultValue={v.counts[x.key] ?? ""} />}
+          <input name={`count:${x.key}`} inputMode="numeric" pattern="[0-9 ]*" defaultValue={v.counts[x.key] ?? ""} />
         </Field>
       ))}
       <Field span={4} label={fo("pl.team")} optional={f("optional")}><input name="team" maxLength={200} defaultValue={v.team} /></Field>
@@ -183,8 +185,9 @@ export default async function PlotPage({ params, searchParams }: {
             columns={[
               { key: "date", header: fo("planting.date"), render: (e) => <strong className="nowrap">{date(e.plantedOn)}</strong> },
               ...(rules.replacement ? [{ key: "kind", header: fo("detail.kind"), render: (e: (typeof d.plantings)[number]) => (e.isGapFilling ? <span className="pill info">{fo("detail.replacement")}</span> : fo("detail.first")) }] : []),
-              { key: "species", header: fo("planting.species"), render: (e) => e.lines.map((ln, i) => <div key={i}><i>{sp2(ln.species)}</i> · {typeof ln.perHa === "number" ? fo("pl.n_per_ha", { n: fmtNum(ln.perHa, locale) }) : fmtNum(Number(ln.count ?? 0), locale)}</div>) },
-              { key: "count", header: fo("planting.count"), numeric: true, render: (e) => <strong>{fmtNum(Math.round(e.lines.reduce((n, ln) => n + plantsOnLine(ln, area), 0)), locale)}</strong> },
+              { key: "species", header: fo("planting.species"), render: (e) => <>{e.lines.map((ln, i) => <div key={i}><i>{sp2(ln.species)}</i> · {typeof ln.perHa === "number" ? fo("pl.n_per_ha", { n: fmtNum(ln.perHa, locale) }) : fmtNum(Number(ln.count ?? 0), locale)}</div>)}
+                {perHaEntry && e.areaPlantedHa != null && <div className="muted small">{fo("pl.on_ha", { ha: fmtNum(plantedArea(area, e.areaPlantedHa), locale, 2) })}</div>}</> },
+              { key: "count", header: fo("planting.count"), numeric: true, render: (e) => <strong>{fmtNum(Math.round(plantsOfEvent(e, area)), locale)}</strong> },
               { key: "by", header: fo("m.team"), render: (e) => e.team || e.by },
               { key: "photos", header: fo("detail.photos"), render: (e) => <Thumbs ids={e.photos} /> },
               ...(canPlant ? [{ key: "act", header: "", render: (e: (typeof d.plantings)[number]) => (
@@ -193,7 +196,7 @@ export default async function PlotPage({ params, searchParams }: {
                     <form action={editPlantingAction}>
                       <input type="hidden" name="locale" value={locale} /><input type="hidden" name="stream" value={s} /><input type="hidden" name="siteId" value={id} /><input type="hidden" name="plantingId" value={e.id} />
                       <PlantingFields fo={fo} f={f} today={today} species={d.settings.speciesList} k={e.id} perHa={perHaEntry} areaHa={area} replacement={rules.replacement} locale={locale}
-                        v={{ plantedOn: e.plantedOn, counts: Object.fromEntries(e.lines.map((ln) => [ln.species, asEntered(ln)])), gap: e.isGapFilling, team: e.team ?? "", notes: e.notes ?? "" }} />
+                        v={{ plantedOn: e.plantedOn, counts: Object.fromEntries(e.lines.map((ln) => [ln.species, asEntered(ln)])), gap: e.isGapFilling, team: e.team ?? "", notes: e.notes ?? "", areaHa: e.areaPlantedHa }} />
                       <FormFooter><SubmitButton icon="check" pending={f("saving")}>{fo("pl.save")}</SubmitButton></FormFooter>
                     </form>
                   </ModalEdit>

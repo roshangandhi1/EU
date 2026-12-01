@@ -82,6 +82,8 @@ export const plantingEvents = pgTable("forestry_planting_events", {
   plantedOn: date("planted_on").notNull(),
   lines: jsonb("lines").$type<PlantingLine[]>().notNull(),
   isGapFilling: boolean("is_gap_filling").notNull().default(false),
+  /** Bamboo: hectares this planting covered when not the whole plot (null = whole plot). */
+  areaPlantedHa: doublePrecision("area_planted_ha"),
   spacingM: text("spacing_m"), // e.g. "5x5"
   team: text("team"),
   photos: jsonb("photos").$type<string[]>().notNull().default([]), // platform file ids
@@ -176,3 +178,4 @@ export const forestrySettings = pgTable("forestry_settings", {
   maxSamplesPerPlot: integer("max_samples_per_plot").notNull(),
   speciesList: jsonb("species_list").$type<{ key: string; latin: string; en?: string; fr?: string; native?: boolean }[]>().notNull(),
 });
+export * from "./ops-schema";

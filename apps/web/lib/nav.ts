@@ -1,7 +1,7 @@
 import type { Principal } from "./auth";
 import { permissions } from "./registry";
 
-export type StreamKey = "schools" | "boreholes" | "bamboo" | "miombo";
+export type StreamKey = "schools" | "boreholes" | "bamboo" | "miombo" | "forestry";
 
 /** Does the user hold any role in this stream (global, stream-wide or at one of its sites)? */
 export function inStream(me: Principal, stream: StreamKey): boolean {
@@ -41,6 +41,7 @@ export function navAccess(me: Principal): NavAccess {
     boreholes: inStream(me, "boreholes") && permissions.can(me.user, "boreholes.read", { stream: "boreholes" }),
     bamboo: inStream(me, "bamboo") && permissions.can(me.user, "bamboo.plot.read", { stream: "bamboo" }),
     miombo: inStream(me, "miombo") && permissions.can(me.user, "miombo.plot.read", { stream: "miombo" }),
+    forestry: inStream(me, "forestry") && permissions.can(me.user, "forestry.ops.read", { stream: "forestry" }),
   };
   return {
     dashboard: permissions.can(me.user, "dashboard.read", P),

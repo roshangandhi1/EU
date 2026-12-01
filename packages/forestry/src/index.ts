@@ -11,3 +11,4 @@ export * from "./types";
 export * from "./species";
 export { strings as forestryStrings, registerForestryStrings } from "./i18n";
 export { fa, FORESTRY_STREAMS, type ForestryStream } from "./actions";
+export * from "./ops";

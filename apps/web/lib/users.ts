@@ -16,7 +16,7 @@ import { permissions } from "./registry";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyDb = any;
 
-const FIELD_STREAMS = ["schools", "bamboo", "miombo", "boreholes"] as const;
+const FIELD_STREAMS = ["schools", "bamboo", "miombo", "boreholes", "forestry"] as const;
 type ScopeKind = "global" | "stream" | "site";
 
 /** Which scopes each role may be given. Site roles say which site kinds fit. */

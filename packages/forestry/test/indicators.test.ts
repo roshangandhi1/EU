@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { plantedArea, plantsOfEvent } from "../src/types";
 import { computeIndicator, miomboRegeneratingHa, withAdmitted, type PlotInput } from "../src/indicators";
 
 const T = (s: string) => new Date(s);
@@ -69,6 +70,20 @@ describe("2.2.1 bamboo", () => {
       { ...stamp("e2", "2026-10-01T10:00:00Z"), plantedOn: "2026-10-01", lines: [{ species: "x", perHa: 200 }], isGapFilling: false, photos: [] },
     ] });
     expect(computeIndicator([p], "2026-10-16", "captured", bambooRules).plots[0]!.plantedPerHa).toBeCloseTo(400, 9);
+  });
+
+  it("area planted: two halves at 400/ha make 400/ha; one half alone is 200/ha (Roshan, 1 Dec)", () => {
+    const half = (id: string, on: string) => ({ ...stamp(id, `${on}T10:00:00Z`), plantedOn: on, lines: [{ species: "bambusa_vulgaris", perHa: 400 }], areaPlantedHa: 5, isGapFilling: false, photos: ["f"] });
+    const one = bambooPlot({ plantings: [half("e1", "2026-09-10")] });
+    const r1 = computeIndicator([one], "2026-10-16", "captured", bambooRules).plots[0]!;
+    expect(r1.plantedPerHa).toBeCloseTo(200, 9);
+    expect(r1.outcome).not.toBe("counted");
+    const both = bambooPlot({ plantings: [half("e1", "2026-09-10"), half("e2", "2026-10-01")] });
+    expect(computeIndicator([both], "2026-10-16", "captured", bambooRules).plots[0]!.plantedPerHa).toBeCloseTo(400, 9);
+    // Blank (whole plot) and an area larger than the plot both mean the whole plot.
+    expect(plantsOfEvent({ lines: [{ species: "x", perHa: 400 }] }, 10)).toBe(4000);
+    expect(plantsOfEvent({ lines: [{ species: "x", perHa: 400 }], areaPlantedHa: 25 }, 10)).toBe(4000);
+    expect(plantedArea(10, 2.5)).toBe(2.5);
   });
 
   it("requires photo evidence", () => {

@@ -10,7 +10,7 @@
  *   before but received after are returned in `lateSynced` and join only after admin review.
  */
 import type { MultiPolygon } from "geojson";
-import { plantsOnLine, type PlantingLine, type SamplePlot } from "./types";
+import { plantedArea, plantsOnLine, type PlantingLine, type SamplePlot } from "./types";
 import { estimateStocking, type Estimate } from "./sampling";
 
 export type CountingMode = "captured" | "evidence";
@@ -31,7 +31,7 @@ export interface PlotInput {
   targetDensityPerHa?: number | null;
   boundaries: (Stamped & { areaHa: number; geom?: MultiPolygon })[];
   approvals: (Stamped & { boundaryId: string; effectiveFrom: string })[];
-  plantings: (Stamped & { plantedOn: string; lines: PlantingLine[]; isGapFilling: boolean; photos: string[] })[];
+  plantings: (Stamped & { plantedOn: string; lines: PlantingLine[]; isGapFilling: boolean; photos: string[]; areaPlantedHa?: number | null })[];
   visits: (Stamped & { visitedOn: string; samples: SamplePlot[]; photos: { fileId: string }[] })[];
 }
 
@@ -130,12 +130,13 @@ export function evaluatePlot(p: PlotInput, asAt: string, mode: CountingMode, rul
   const native = rules.isNative ?? (() => true);
 
   const area = b?.areaHa ?? 0;
-  // Bamboo lines given per hectare become plants over the boundary in force (P1, 1 Dec 2026).
+  // Bamboo lines given per hectare become plants over the area each planting covered (the whole
+  // boundary in force unless the planting says less); density is then plants / plot area.
   const planted = plantings
     .filter((e) => (rules.countGapFilling ?? true) || !e.isGapFilling)
-    .flatMap((e) => e.lines)
-    .filter((l) => p.stream === "bamboo" || native(l.species))
-    .reduce((s, l) => s + plantsOnLine(l, area), 0);
+    .flatMap((e) => e.lines.map((l) => ({ l, ha: plantedArea(area, e.areaPlantedHa) })))
+    .filter(({ l }) => p.stream === "bamboo" || native(l.species))
+    .reduce((s, { l, ha }) => s + plantsOnLine(l, ha), 0);
 
   const perHa = area > 0 ? planted / area : 0;
   // The indicator uses the contract rule only; a plot's own target density is operational, not a payment test.

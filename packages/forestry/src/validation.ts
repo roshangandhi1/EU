@@ -58,6 +58,8 @@ export const plantingEventSchema = z.object({
       .refine((l) => (l.count === undefined) !== (l.perHa === undefined), { message: "count_or_per_ha" }),
   ).min(1),
   isGapFilling: z.boolean().default(false),
+  /** Bamboo: hectares planted when only part of the plot (absent or null = the whole plot). */
+  areaPlantedHa: z.number().positive().max(100_000).nullable().optional(),
   spacingM: z.string().max(20).nullable().optional(),
   team: z.string().max(200).nullable().optional(),
   photos: z.array(z.string()).default([]),
