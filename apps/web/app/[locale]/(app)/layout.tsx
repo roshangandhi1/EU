@@ -47,6 +47,7 @@ export default async function AppLayout({ children, params }: { children: React.
         ...(a.periods ? [{ href: `${b}/admin/periods`, label: u("nav.periods"), icon: "coins" }] : []),
         ...(a.cutoffs ? [{ href: `${b}/admin/evidence`, label: u("nav.cutoffs"), icon: "clock" }] : []),
         ...(a.templates ? [{ href: `${b}/boreholes/templates`, label: u("nav.templates"), icon: "wrench" }] : []),
+        ...(a.settings ? [{ href: `${b}/admin/settings`, label: t(locale, "settings.title"), icon: "shield" }] : []),
         ...(a.demo ? [{ href: `${b}/admin/demo`, label: u("nav.demo"), icon: "database" }] : []),
       ],
     },
