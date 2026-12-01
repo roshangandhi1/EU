@@ -12,6 +12,7 @@ import { SetupForm } from "./[siteId]/setup/setup-form";
 import { Flash, type SP } from "./flash";
 import { permissions } from "@/lib/registry";
 import { canDeleteSites } from "@/lib/site-delete";
+import { canPurge } from "@/lib/site-purge";
 import { ArchiveNotice, ArchivedList, deleteLabels } from "@/components/archived";
 import { DeleteSite } from "@/components/delete-site";
 
@@ -32,9 +33,9 @@ export default async function SchoolsPage({ params, searchParams }: { params: Pr
   const canCreate = can(me, "sites.manage");
   const canDelete = canDeleteSites(permissions, me.user);
   const del = canDelete ? deleteLabels(locale) : null;
-  const arch = sp as { deleted?: string; restored?: string; n?: string };
+  const arch = sp as { deleted?: string; restored?: string; purged?: string; n?: string };
   // A headteacher with one school goes straight to it.
-  if (rows.length === 1 && !canCreate && !sp.ok && !sp.error && !arch.deleted && !arch.restored) redirect(`/${locale}/schools/${rows[0]!.id}`);
+  if (rows.length === 1 && !canCreate && !sp.ok && !sp.error && !arch.deleted && !arch.restored && !arch.purged) redirect(`/${locale}/schools/${rows[0]!.id}`);
   return (
     <section data-stream="schools">
       <PageHeader icon={<Icon name="school" size={24} />} title={tr("list.title")} subtitle={tr("list.subtitle")} />
@@ -53,7 +54,7 @@ export default async function SchoolsPage({ params, searchParams }: { params: Pr
           ...(del ? [{ key: "del", header: "", render: (r: (typeof rows)[number]) => <DeleteSite siteId={r.id} kind="school" name={r.name} locale={locale} back={`/${locale}/schools`} labels={del} /> }] : []),
         ]}
       />
-      {canDelete && <ArchivedList locale={locale} kind="school" back={`/${locale}/schools`} />}
+      <ArchivedList locale={locale} kind="school" back={`/${locale}/schools`} restore={canDelete} purge={canPurge(permissions, me.user, "schools")} />
       {canCreate && (
         <Section id="add-school" icon="plus" title={tr("list.addSchool")} description={tr("ux.addSchoolIntro")}>
           <SetupForm action={createSchool} hidden={{ locale }} submit={tr("list.addSchool")} busy={t(locale, "ui.form.saving")}>

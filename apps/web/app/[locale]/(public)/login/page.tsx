@@ -2,6 +2,9 @@ import { isLocale, t } from "@eu/core/i18n";
 import { LoginForm } from "./form";
 import { AuthLayout } from "@/components/shell/public-chrome";
 import { titled } from "@/lib/meta";
+import { showPasswordSetting } from "@/lib/show-password";
+
+export const dynamic = "force-dynamic";
 
 export const generateMetadata = titled("ui.meta.signIn");
 
@@ -13,6 +16,7 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
       <h1>{t(locale, "common.signIn")}</h1>
       <LoginForm
         locale={locale}
+        reveal={(await showPasswordSetting().catch(() => ({ web: true }))).web}
         labels={{
           email: t(locale, "common.email"),
           password: t(locale, "common.password"),

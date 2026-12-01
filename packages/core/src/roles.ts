@@ -167,6 +167,19 @@ export const platformActions: ActionMap = {
   "sites.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   /** Deleting a borehole, plot or school (and everything recorded under it): system administrators only. */
   "sites.delete": { stream: "platform", roles: ["system_admin"] },
+  /**
+   * Permanently deleting an archived borehole, plot or school (or removed demo data), per stream so a
+   * stream lead holds it for their own stream only. Default: system administrator, programme manager
+   * and the stream's lead; editable in System administration > Settings.
+   */
+  "schools.archive.purge": { stream: "schools", roles: ["system_admin", "programme_manager", "stream_lead"], configurable: true,
+    label: { en: "Permanently delete archived schools (and removed demo data)", fr: "Supprimer définitivement les écoles archivées (et les données de démonstration retirées)" } },
+  "boreholes.archive.purge": { stream: "boreholes", roles: ["system_admin", "programme_manager", "stream_lead"], configurable: true,
+    label: { en: "Permanently delete archived boreholes (and removed demo data)", fr: "Supprimer définitivement les forages archivés (et les données de démonstration retirées)" } },
+  "bamboo.archive.purge": { stream: "bamboo", roles: ["system_admin", "programme_manager", "stream_lead"], configurable: true,
+    label: { en: "Permanently delete archived bamboo plots (and removed demo data)", fr: "Supprimer définitivement les parcelles de bambou archivées (et les données de démonstration retirées)" } },
+  "miombo.archive.purge": { stream: "miombo", roles: ["system_admin", "programme_manager", "stream_lead"], configurable: true,
+    label: { en: "Permanently delete archived miombo plots (and removed demo data)", fr: "Supprimer définitivement les parcelles de miombo archivées (et les données de démonstration retirées)" } },
   "devices.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   "audit.read": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   "evidence.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },

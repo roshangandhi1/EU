@@ -10,7 +10,8 @@ import { getSetting, loadSettings } from "@/lib/app-settings";
 import { SEARCH_DEFAULT, SEARCH_FIELDS } from "@/lib/schools-settings";
 import { titled } from "@/lib/meta";
 import { permissions } from "@/lib/registry";
-import { savePermissionsAction, saveSchoolsOptionsAction } from "./actions";
+import { savePermissionsAction, saveSchoolsOptionsAction, saveSignInAction } from "./actions";
+import { showPasswordSetting } from "@/lib/show-password";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("settings.title");
@@ -25,6 +26,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
   const s = (k: string) => t(locale, `settings.${k}`);
   const all = permissions.configurable();
   const groups = STREAM_ORDER.map((stream) => ({ stream, rows: all.filter((a) => a.stream === stream) })).filter((g) => g.rows.length > 0);
+  const showPw = await showPasswordSetting();
   const search = await getSetting(SEARCH_FIELDS, SEARCH_DEFAULT);
   const sc = (k: string) => t(locale, `schools.fb.${k}`);
   const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -34,6 +36,19 @@ export default async function SettingsPage({ params, searchParams }: { params: P
       <PageHeader icon={<Icon name="shield" size={24} />} title={s("title")} subtitle={s("intro")} />
       {sp.ok === "saved" && <Notice tone="success">{s("saved")}</Notice>}
       {sp.ok === "reset" && <Notice tone="success">{s("resetDone")}</Notice>}
+      {sp.ok === "signin" && <Notice tone="success">{s("signInSaved")}</Notice>}
+      <form action={saveSignInAction}>
+        <input type="hidden" name="locale" value={locale} />
+        <Section id="sign-in" icon="lock" title={s("signIn")} description={s("signInIntro")}>
+          <div className="setting-toggles">
+            <label className="setting-toggle"><input type="checkbox" name="web" defaultChecked={showPw.web} /> <span>{s("showWeb")}</span></label>
+            <label className="setting-toggle"><input type="checkbox" name="mobile" defaultChecked={showPw.mobile} /> <span>{s("showMobile")}<span className="muted small">{s("showMobileHint")}</span></span></label>
+          </div>
+          <FormFooter>
+            <SubmitButton icon="check" variant="secondary">{s("saveSignIn")}</SubmitButton>
+          </FormFooter>
+        </Section>
+      </form>
       <form action={savePermissionsAction}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="actions" value={all.map((a) => a.name).join(",")} />
