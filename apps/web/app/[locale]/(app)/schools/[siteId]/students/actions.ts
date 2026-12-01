@@ -1,5 +1,9 @@
 "use server";
-import { currentYear, findLikelyDuplicates, insertMutation, loadSchool, nextStudentNumber, updateMutation, student as studentSchema, type SchoolData } from "@eu/schools";
+import { currentYear, findLikelyDuplicates, insertMutation, loadSchool, measurement as measurementSchema, nextStudentNumber, updateMutation, voidMutation, student as studentSchema, type SchoolData } from "@eu/schools";
+import { restoreVoided } from "@eu/sync/server";
+import { redirect } from "next/navigation";
+import { entities, permissions } from "@/lib/registry";
+import { DELETE_REASON } from "@/lib/schools-settings";
 import type { Mutation } from "@eu/sync";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/http";
@@ -63,9 +67,13 @@ async function enrol(fd: FormData): Promise<EnrolState | { saved: { name: string
     guardianName: str(fd, "guardianName"),
     guardianPhone: str(fd, "guardianPhone"),
     village: str(fd, "village"),
+    permNumber: str(fd, "permNumber").slice(0, 30),
+    remarks: str(fd, "remarks").slice(0, 500),
   };
   const bad = pupilProblem(fields);
   if (bad) return { error: bad };
+  const m = readMeasure(fd);
+  if (m === "bad") return { error: "invalid:measurement" };
 
   if (str(fd, "confirmDifferent") !== "on") {
     const names = duplicateNames(fields, d);
@@ -81,6 +89,7 @@ async function enrol(fd: FormData): Promise<EnrolState | { saved: { name: string
       { studentId, classId: place.cls.id, academicYearId: place.year.id, enrolledOn, leftOn: null, status: "active" },
       { mutationId: newId(), recordId: newId() },
     ),
+    ...(m ? [insertMutation("school.measurement", siteId, { studentId, measuredOn: enrolledOn, ...m }, { mutationId: newId(), recordId: newId() })] : []),
   ]);
   revalidatePath(path);
   const rejected = firstRejection(res);
@@ -88,7 +97,17 @@ async function enrol(fd: FormData): Promise<EnrolState | { saved: { name: string
   return { saved: { name: [fields.lastName.toUpperCase(), fields.postName, fields.firstName].filter(Boolean).join(" "), number: fields.studentNumber } };
 }
 
-type PupilFields = Omit<PupilLine, "line"> & { studentNumber: string };
+/** Height (cm) and weight (kg) typed in a form: null when both are blank, "bad" when out of range. */
+function readMeasure(fd: FormData): { heightCm: number | null; weightKg: number | null } | null | "bad" {
+  const num = (k: string) => { const v = str(fd, k).replace(",", "."); return v === "" ? null : Number(v); };
+  const heightCm = num("heightCm");
+  const weightKg = num("weightKg");
+  if (heightCm === null && weightKg === null) return null;
+  const ok = measurementSchema.safeParse({ studentId: "00000000-0000-4000-8000-000000000000", measuredOn: "2026-01-01", heightCm, weightKg });
+  return ok.success ? { heightCm, weightKg } : "bad";
+}
+
+type PupilFields = Omit<PupilLine, "line"> & { studentNumber: string; permNumber?: string; remarks?: string };
 
 /** The first problem with a pupil's details, as an error code ("invalid:<field>"), or null. */
 function pupilProblem(f: Omit<PupilFields, "studentNumber"> & { studentNumber?: string }): string | null {
@@ -231,7 +250,7 @@ export async function changeClass(fd: FormData) {
 
 export interface EditState { error?: string; message?: string; ok?: boolean; conflict?: boolean; n?: number }
 
-const EDITABLE = ["firstName", "lastName", "postName", "sex", "dateOfBirth", "birthYearEstimate", "guardianName", "guardianPhone", "village", "idNumber", "permNumber", "birthPlace"] as const;
+const EDITABLE = ["firstName", "lastName", "postName", "sex", "dateOfBirth", "birthYearEstimate", "guardianName", "guardianPhone", "village", "idNumber", "permNumber", "birthPlace", "remarks"] as const;
 
 /** Corrects a pupil's details. Only changed fields are sent, against the versions the form was opened with. */
 export async function editStudent(prev: EditState, fd: FormData): Promise<EditState> {
@@ -252,6 +271,7 @@ async function edit(prev: EditState, fd: FormData): Promise<EditState> {
     dateOfBirth: orNull(str(fd, "dateOfBirth")), birthYearEstimate: int(fd, "birthYearEstimate"),
     guardianName: str(fd, "guardianName"), guardianPhone: str(fd, "guardianPhone"), village: str(fd, "village"),
     idNumber: str(fd, "idNumber").slice(0, 30), permNumber: str(fd, "permNumber").slice(0, 30), birthPlace: str(fd, "birthPlace").slice(0, 80),
+    remarks: str(fd, "remarks").slice(0, 500),
   };
   const bad = pupilProblem(next);
   if (bad) return { error: bad, n };
@@ -264,4 +284,76 @@ async function edit(prev: EditState, fd: FormData): Promise<EditState> {
   const rejected = firstRejection(res);
   if (rejected) return { error: rejected, n };
   return { ok: true, conflict: res[0]?.status === "partial", n };
+}
+
+// ---- Height and weight (dated history) ----
+
+export async function addMeasurement(fd: FormData) {
+  const { me, locale } = await signedIn(str(fd, "locale"));
+  const siteId = str(fd, "siteId");
+  const studentId = str(fd, "studentId");
+  const path = `/${locale}/schools/${siteId}/students/${studentId}`;
+  const d = await schoolFor(me, siteId);
+  if (!can(me, "student.write", siteId) || !d.students.some((s) => s.id === studentId && !s.voidedAt)) redirect(`${path}?error=forbidden`);
+  const m = readMeasure(fd);
+  const measuredOn = str(fd, "measuredOn") || today();
+  if (!m || m === "bad" || measuredOn > today()) redirect(`${path}?error=invalid:measurement#growth`);
+  const res = await push(me, [insertMutation("school.measurement", siteId, { studentId, measuredOn, ...(m as object) }, { mutationId: newId(), recordId: newId() })]);
+  const rejected = firstRejection(res);
+  revalidatePath(path);
+  redirect(rejected ? `${path}?error=${encodeURIComponent(rejected)}#growth` : `${path}?ok=measured#growth`);
+}
+
+export async function removeMeasurement(fd: FormData) {
+  const { me, locale } = await signedIn(str(fd, "locale"));
+  const siteId = str(fd, "siteId");
+  const studentId = str(fd, "studentId");
+  const path = `/${locale}/schools/${siteId}/students/${studentId}`;
+  const res = await push(me, [voidMutation("school.measurement", siteId, str(fd, "measurementId"), "corrected", newId())]);
+  const rejected = firstRejection(res);
+  revalidatePath(path);
+  redirect(rejected ? `${path}?error=${encodeURIComponent(rejected)}#growth` : `${path}#growth`);
+}
+
+// ---- Delete and restore a pupil ----
+
+
+/**
+ * Deletes a pupil: voids the pupil and their enrolments, so they leave lists, registers, balances and
+ * indicators. Payments stay (money received is never removed). A system administrator can restore it.
+ */
+export async function deleteStudent(fd: FormData) {
+  const { me, locale } = await signedIn(str(fd, "locale"));
+  const siteId = str(fd, "siteId");
+  const base = `/${locale}/schools/${siteId}/students`;
+  if (!can(me, "student.delete", siteId)) redirect(`${base}?error=forbidden`);
+  const d = await schoolFor(me, siteId);
+  const s = d.students.find((x) => x.id === str(fd, "studentId") && !x.voidedAt);
+  if (!s) redirect(`${base}?error=not_found`);
+  const muts = [
+    ...d.enrolments.filter((e) => e.studentId === s!.id && !e.voidedAt).map((e) => voidMutation("school.enrolment", siteId, e.id, DELETE_REASON, newId())),
+    voidMutation("school.student", siteId, s!.id, DELETE_REASON, newId()),
+  ];
+  const res = await push(me, muts);
+  const rejected = firstRejection(res);
+  revalidatePath(`/${locale}/schools/${siteId}`, "layout");
+  redirect(rejected ? `${base}/${s!.id}?error=${encodeURIComponent(rejected)}` : `${base}?ok=pupil_deleted&name=${encodeURIComponent(`${s!.lastName} ${s!.firstName}`)}`);
+}
+
+/** Restores a deleted pupil and the enrolments deleted with them (system administrators). */
+export async function restoreStudent(fd: FormData) {
+  const { me, locale } = await signedIn(str(fd, "locale"));
+  const siteId = str(fd, "siteId");
+  const base = `/${locale}/schools/${siteId}/students`;
+  if (!permissions.can(me.user, "sites.delete", { stream: "platform" })) redirect(`${base}?error=forbidden`);
+  const d = await schoolFor(me, siteId);
+  const s = d.students.find((x) => x.id === str(fd, "studentId") && x.voidReason === DELETE_REASON);
+  if (!s) redirect(`${base}?status=deleted&error=not_found`);
+  const items = [
+    { entity: "school.student", recordId: s!.id },
+    ...d.enrolments.filter((e) => e.studentId === s!.id && e.voidReason === DELETE_REASON).map((e) => ({ entity: "school.enrolment", recordId: e.id })),
+  ];
+  await restoreVoided({ db: db(), user: me.user, deviceId: me.deviceId ?? `web:${me.user.id}`, permissions, entities }, items, "pupil restored");
+  revalidatePath(`/${locale}/schools/${siteId}`, "layout");
+  redirect(`${base}/${s!.id}?ok=pupil_restored`);
 }

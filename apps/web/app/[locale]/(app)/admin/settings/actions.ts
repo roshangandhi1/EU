@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAction } from "@/lib/admin";
 import { cleanOverrides, ROLE_PERMISSIONS, setSetting } from "@/lib/app-settings";
+import { SEARCH_FIELDS } from "@/lib/schools-settings";
 
 const str = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -24,4 +25,14 @@ export async function savePermissionsAction(fd: FormData) {
   await setSetting(me.user.id, ROLE_PERMISSIONS, cleanOverrides(input));
   revalidatePath(`/${locale}`, "layout");
   redirect(`${path}?ok=saved`);
+}
+
+/** Schools options: which fields the pupil search looks in (at least one stays on). */
+export async function saveSchoolsOptionsAction(fd: FormData) {
+  const { me, locale } = await requireAction(str(fd, "locale"), "platform.admin");
+  const on = (k: string) => fd.get(k) === "on";
+  const v = { name: on("search_name"), class: on("search_class"), perm: on("search_perm") };
+  await setSetting(me.user.id, SEARCH_FIELDS, v.name || v.class || v.perm ? v : { ...v, name: true });
+  revalidatePath(`/${locale}`, "layout");
+  redirect(`/${locale}/admin/settings?ok=saved#schools-options`);
 }

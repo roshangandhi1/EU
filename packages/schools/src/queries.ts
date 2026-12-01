@@ -47,6 +47,8 @@ export interface SchoolData {
   gradingSchemes: m.Synced<mk.GradingScheme>[];
   subjects: m.Synced<mk.Subject>[];
   marks: m.Synced<mk.Mark>[];
+  /** Pupils' heights and weights (dated history). */
+  measurements: m.Synced<m.Measurement>[];
 }
 
 export async function listSchoolSites(db: Db): Promise<SchoolSite[]> {
@@ -90,6 +92,7 @@ export async function loadSchool(db: Db, siteId: string): Promise<SchoolData | n
     gradingSchemes: await withProgramme(t.schoolGradingSchemes),
     subjects: await withProgramme(t.schoolSubjects),
     marks: await all(t.schoolMarks),
+    measurements: await all(t.schoolMeasurements),
   };
 }
 

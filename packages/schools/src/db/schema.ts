@@ -58,6 +58,10 @@ export const schoolClasses = pgTable("school_classes", {
   section: text("section").notNull().default("A"),
   shift: text("shift").notNull(),
   classroomId: uuid("classroom_id"),
+  /** Short code typed in imports and shown on lists ("CPPA", "1HP"); null = level number + section ("1A"). */
+  code: text("code"),
+  /** Full name of the class, e.g. "Classe préparatoire"; null = from the level name. */
+  name: text("name"),
 });
 
 export const schoolStudents = pgTable(
@@ -77,8 +81,22 @@ export const schoolStudents = pgTable(
     idNumber: text("id_number").notNull().default(""),
     permNumber: text("perm_number").notNull().default(""),
     birthPlace: text("birth_place").notNull().default(""),
+    remarks: text("remarks").notNull().default(""),
   },
   (t) => [index("school_students_scope").on(t.scopeId)],
+);
+
+/** Height and weight of a pupil on a date: a dated history, newest first on the profile. */
+export const schoolMeasurements = pgTable(
+  "school_measurements",
+  {
+    ...syncColumns(),
+    studentId: uuid("student_id").notNull(),
+    measuredOn: date("measured_on", { mode: "string" }).notNull(),
+    heightCm: doublePrecision("height_cm"),
+    weightKg: doublePrecision("weight_kg"),
+  },
+  (t) => [index("school_measurements_student").on(t.studentId)],
 );
 
 export const schoolEnrolments = pgTable(
@@ -173,6 +191,8 @@ export const schoolPayments = pgTable(
     /** System receipt number, e.g. KIA-W-0042: school code, the device's letter, a running count. */
     receiptCode: text("receipt_code"),
     feeItemIds: jsonb("fee_item_ids").$type<string[]>().notNull().default([]),
+    /** A date correction: the payment this one replaces (voided, kept in the history). */
+    correctsId: uuid("corrects_id"),
   },
   (t) => [index("school_payments_student").on(t.studentId), index("school_payments_receipt").on(t.scopeId, t.receiptNumber), index("school_payments_code").on(t.scopeId, t.receiptCode)],
 );

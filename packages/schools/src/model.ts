@@ -98,6 +98,10 @@ export const schoolClass = z.object({
   section: z.string().max(4).default("A"),
   shift,
   classroomId: id.nullable(),
+  /** Short code ("CPPA", "1HP") used in imports and lists; null = level number + section ("1A"). */
+  code: z.string().trim().min(1).max(12).nullable().optional(),
+  /** Full name ("Classe préparatoire"); null = the level's name. */
+  name: z.string().trim().min(1).max(60).nullable().optional(),
 });
 export type SchoolClass = z.infer<typeof schoolClass>;
 
@@ -132,8 +136,18 @@ export const student = z.object({
   idNumber: z.string().max(30).default(""),
   permNumber: z.string().max(30).default(""),
   birthPlace: z.string().max(80).default(""),
+  remarks: z.string().max(500).default(""),
 });
 export type Student = z.infer<typeof student>;
+
+/** A pupil's height and/or weight on a date (dated history; a mistake is voided and re-entered). */
+export const measurement = z.object({
+  studentId: id,
+  measuredOn: isoDate,
+  heightCm: z.number().min(30).max(250).nullable(),
+  weightKg: z.number().min(5).max(200).nullable(),
+});
+export type Measurement = z.infer<typeof measurement>;
 
 export const enrolmentStatus = z.enum(["active", "transferred", "dropped_out", "completed"]);
 
@@ -255,6 +269,8 @@ export const payment = z.object({
   receiptCode: z.string().min(3).max(40).nullable().optional(),
   /** Fee items this payment is allocated to, in order; any remainder is credit. */
   feeItemIds: z.array(id),
+  /** Set on a date correction: the payment it replaces, which is voided and stays in the history. */
+  correctsId: id.nullable().optional(),
 });
 export type Payment = z.infer<typeof payment>;
 

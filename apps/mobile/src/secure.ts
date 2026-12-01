@@ -13,6 +13,7 @@ const K = {
   dbKey: "eu.dbKey",
   locale: "eu.locale",
   roles: "eu.roles", // JSON role assignments, to choose which home tiles to show offline
+  perms: "eu.perms", // JSON { permissions, settings } from /api/me: what each role may do (Admin > Settings)
   userEmail: "eu.userEmail",
   notice: "eu.notice", // an i18n key to show on the sign-in screen after a restart (session ended)
   mustChangePassword: "eu.mustChangePassword", // "1" while an admin-set password has not been replaced
@@ -69,6 +70,24 @@ export const savedRoles = {
   },
   set: (r: RoleAssignment[]) => set(K.roles, JSON.stringify(r)),
   clear: () => del(K.roles),
+};
+
+/** Role permissions and settings from Admin > Settings, kept so the phone applies them offline. */
+export interface SavedPerms {
+  permissions: Record<string, string[]>;
+  settings: Record<string, unknown>;
+}
+export const savedPerms = {
+  get: async (): Promise<SavedPerms | undefined> => {
+    try {
+      const raw = await get(K.perms);
+      return raw ? (JSON.parse(raw) as SavedPerms) : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  set: (p: SavedPerms) => set(K.perms, JSON.stringify(p)),
+  clear: () => del(K.perms),
 };
 
 /** An admin set this person's password: they choose their own before using the app (survives a restart). */

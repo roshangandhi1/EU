@@ -11,6 +11,7 @@ import { appSettings, auditLog, type Db } from "@eu/db";
 import { eq } from "drizzle-orm";
 import { db } from "./http";
 import { permissions } from "./registry";
+import { SEARCH_DEFAULT, SEARCH_FIELDS } from "./schools-settings";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyDb = any;
@@ -77,7 +78,9 @@ export function cleanOverrides(input: Record<string, readonly string[]>): RoleOv
  * Settings phones receive (in GET /api/me after each sync), with their defaults. Add a key here
  * when the Android app needs it; everything else stays on the server.
  */
-export const PHONE_SETTINGS: Record<string, unknown> = {};
+export const PHONE_SETTINGS: Record<string, unknown> = {
+  [SEARCH_FIELDS]: SEARCH_DEFAULT,
+};
 
 export async function phoneSettings(): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
