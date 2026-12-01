@@ -11,6 +11,21 @@ export interface BoreholeRow extends BoreholeLite {
   dueCount: number;
   /** False for boreholes without taps (grazing clusters): the tank/taps question is not asked. */
   hasTaps: boolean;
+  /** Open tickets and tasks: assigned to this user first, then overdue, then by due date. */
+  tickets: TicketLite[];
+}
+
+export interface TicketLite {
+  id: string;
+  kind: "fault" | "task";
+  description: string;
+  severity: string | null;
+  taskKey: string | null;
+  dueOn: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  mine: boolean;
+  overdue: boolean;
 }
 
 export interface Schedule {
@@ -44,8 +59,14 @@ export async function loadSchedule(client: SyncClient): Promise<Schedule> {
 
 const rank = { overdue: 0, due: 1, due_soon: 2, each_visit: 3, ok: 4 } as const;
 
-export async function loadBoreholes(client: SyncClient, schedule: Schedule, today: string): Promise<BoreholeRow[]> {
-  const [rows, visits] = await Promise.all([client.list("boreholes.borehole"), client.list("boreholes.visit")]);
+export async function loadBoreholes(client: SyncClient, schedule: Schedule, today: string, userId: string | null = null): Promise<BoreholeRow[]> {
+  const [rows, visits, faults] = await Promise.all([client.list("boreholes.borehole"), client.list("boreholes.visit"), client.list("boreholes.fault")]);
+  const open = faults.filter((f) => live(f) && !f.closedOn).map((f): TicketLite & { scopeId: string } => ({
+    id: String(f.id), scopeId: String(f.scopeId), kind: f.kind === "task" ? "task" : "fault", description: String(f.description ?? ""),
+    severity: str(f.severity), taskKey: str(f.taskKey), dueOn: str(f.dueOn), assigneeId: str(f.assigneeId), assigneeName: str(f.assigneeName),
+    mine: !!userId && f.assigneeId === userId, overdue: !!f.dueOn && String(f.dueOn) < today,
+  }));
+  const ticketOrder = (a: TicketLite, b: TicketLite) => Number(b.mine) - Number(a.mine) || Number(b.overdue) - Number(a.overdue) || (a.dueOn ?? "9").localeCompare(b.dueOn ?? "9");
   return rows
     .filter(live)
     .map((r) => {
@@ -68,6 +89,7 @@ export async function loadBoreholes(client: SyncClient, schedule: Schedule, toda
         gpsLat: num(r.gpsLat),
         gpsLng: num(r.gpsLng),
         hasTaps: r.hasTaps !== false,
+        tickets: open.filter((x) => x.scopeId === b.siteId).sort(ticketOrder),
         due,
         dueCount: due.filter((d) => d.status === "due" || d.status === "overdue").length,
       };

@@ -23,6 +23,6 @@ export const boreholeActions = {
    * a ticket during a visit only need boreholes.fault.write.
    */
   "boreholes.ticket.manage": { stream: "boreholes", roles: ["system_admin", "stream_lead"], configurable: true,
-    label: { en: "Boreholes: open fault tickets and add tasks by hand, assign, edit, cancel", fr: "Forages : ouvrir des tickets de panne et ajouter des tâches manuellement, assigner, modifier, annuler" } },
+    label: { en: "Open fault tickets and add tasks by hand; assign, edit, cancel them", fr: "Ouvrir des tickets de panne et ajouter des tâches manuellement ; les assigner, modifier, annuler" } },
   "boreholes.publish": { stream: "boreholes", roles: ["system_admin", "programme_manager"] },
 } satisfies ActionMap;
