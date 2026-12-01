@@ -69,7 +69,7 @@ export function changePassword(token: string, current: string, next: string): Pr
 }
 
 /** Who this phone's token belongs to now, with current roles (they can change on the web). */
-export function getMe(token: string): Promise<{ id: string; name: string; assignments: RoleAssignment[] }> {
+export function getMe(token: string): Promise<{ id: string; name: string; assignments: RoleAssignment[]; permissions?: Record<string, string[]>; settings?: Record<string, unknown> }> {
   return call("GET", "/api/me", undefined, token);
 }
 

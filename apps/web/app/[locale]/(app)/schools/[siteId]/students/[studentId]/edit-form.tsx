@@ -44,6 +44,7 @@ export function EditPupil({ locale, siteId, studentId, fv, today, l, v }: {
         <Field span={4} label={l.birthPlace!} optional={l.optional}><input name="birthPlace" maxLength={80} autoComplete="off" defaultValue={v.birthPlace} /></Field>
         <Field span={4} label={l.idNumber!} optional={l.optional} hint={l.bulletinHint}><input name="idNumber" maxLength={30} autoComplete="off" defaultValue={v.idNumber} /></Field>
         <Field span={4} label={l.permNumber!} optional={l.optional}><input name="permNumber" maxLength={30} autoComplete="off" defaultValue={v.permNumber} /></Field>
+        <Field span={12} label={l.remarks!} optional={l.optional}><textarea name="remarks" rows={2} maxLength={500} defaultValue={v.remarks} /></Field>
       </Fields>
       <FormFooter><BusyButton pending={pending} label={l.save!} busy={l.saving!} /></FormFooter>
     </form>

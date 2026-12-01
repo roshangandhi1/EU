@@ -1,4 +1,5 @@
-import type { Role, RoleAssignment } from "@eu/core";
+import { PermissionRegistry, type Role, type RoleAssignment } from "@eu/core";
+import { schoolsActions } from "@eu/schools/mobile";
 
 export type ModuleKey = "schools" | "boreholes" | "bamboo" | "miombo";
 export const MODULES: readonly ModuleKey[] = ["schools", "boreholes", "bamboo", "miombo"];
@@ -46,4 +47,15 @@ export function mainRoleKey(assignments: readonly RoleAssignment[] | undefined):
 /** May load demo data (the server checks again). */
 export function canLoadDemo(assignments: readonly RoleAssignment[] | undefined): boolean {
   return (assignments ?? []).some((a) => (a.role === "system_admin" || a.role === "programme_manager") && a.scope.type === "global");
+}
+
+const registry = new PermissionRegistry().register(schoolsActions);
+
+/**
+ * May this person do a schools action at this school, as set on Admin > Settings? Uses the
+ * permissions the phone last received (kept offline); the server checks again on sync.
+ */
+export function canDo(assignments: readonly RoleAssignment[] | undefined, perms: { permissions: Record<string, string[]> } | undefined, action: string, siteId: string): boolean {
+  registry.setOverrides(perms?.permissions as Record<string, Role[]> | undefined);
+  return registry.can({ id: "me", assignments: [...(assignments ?? [])] }, action, { stream: "schools", siteId });
 }

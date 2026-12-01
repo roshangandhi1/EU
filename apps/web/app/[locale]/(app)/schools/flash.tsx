@@ -20,6 +20,7 @@ export function Flash({ sp, tr, section }: { sp: Params; tr: (k: string, v?: Rec
       added: tr("ux.added"), removed: tr("ux.removed"), left: tr("ux.left"), voided: tr("ux.voided"), paid: tr("ux.paid", { num: v("num") }),
       enrolled: tr("ux.enrolled", { num: v("num") }), corrected: tr("pay.correcting", { num: v("num") }), returned: tr("pupil.returned"),
       edited: tr("pupil.edited"), moved: tr("pupil.moved"), conflict: tr("err.conflict"),
+      measured: tr("fb.measured"), pupil_deleted: tr("fb.deleted", { name: v("name") }), pupil_restored: tr("fb.restored"), redated: tr("fb.redated"),
     };
     return <Notice tone={ok === "conflict" ? "warning" : ok === "corrected" ? "info" : "success"}>{msg[ok] ?? tr("common.saved")}</Notice>;
   }

@@ -21,6 +21,7 @@ export const settingsStrings = {
     showMobileHint: "Phones pick up a change the next time they open the sign-in screen with internet.",
     saveSignIn: "Save sign-in settings",
     signInSaved: "Sign-in settings saved.",
+    schoolsOptions: "Schools options", saveOptions: "Save options",
   },
   fr: {
     title: "Paramètres",
@@ -43,5 +44,6 @@ export const settingsStrings = {
     showMobileHint: "Les téléphones prennent en compte le changement la prochaine fois qu'ils ouvrent l'écran de connexion avec internet.",
     saveSignIn: "Enregistrer les paramètres de connexion",
     signInSaved: "Paramètres de connexion enregistrés.",
+    schoolsOptions: "Options des écoles", saveOptions: "Enregistrer les options",
   },
 };

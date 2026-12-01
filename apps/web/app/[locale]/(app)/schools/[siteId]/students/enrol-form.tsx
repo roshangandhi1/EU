@@ -101,6 +101,13 @@ function EnrolOne({ locale, siteId, classes, today, l, close }: { locale: string
           <Field span={4} label={l.guardianPhone!} optional={l.optional}><input name="guardianPhone" type="tel" maxLength={20} inputMode="tel" autoComplete="off" placeholder="+243 …" defaultValue={v.guardianPhone} /></Field>
           <Field span={4} label={l.village!} optional={l.optional}><input name="village" maxLength={80} autoComplete="off" defaultValue={v.village} /></Field>
         </Fields>
+        <h3 className="fgroup">{l.otherGroup}</h3>
+        <Fields>
+          <Field span={4} label={l.permNumber!} optional={l.optional}><input name="permNumber" maxLength={30} autoComplete="off" defaultValue={v.permNumber} /></Field>
+          <Field span={4} label={l.heightCm!} optional={l.optional}><input name="heightCm" type="number" min={30} max={250} step="0.1" inputMode="decimal" defaultValue={v.heightCm} /></Field>
+          <Field span={4} label={l.weightKg!} optional={l.optional}><input name="weightKg" type="number" min={5} max={200} step="0.1" inputMode="decimal" defaultValue={v.weightKg} /></Field>
+          <Field span={12} label={l.remarks!} optional={l.optional}><textarea name="remarks" rows={2} maxLength={500} defaultValue={v.remarks} /></Field>
+        </Fields>
         {state.error === "duplicate" && (
           <label className="check-row confirm-dup"><input type="checkbox" name="confirmDifferent" /> <span>{l.confirmDifferent}</span></label>
         )}

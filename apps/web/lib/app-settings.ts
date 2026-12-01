@@ -11,6 +11,7 @@ import { appSettings, auditLog, type Db } from "@eu/db";
 import { eq } from "drizzle-orm";
 import { db } from "./http";
 import { permissions } from "./registry";
+import { SEARCH_DEFAULT, SEARCH_FIELDS } from "./schools-settings";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyDb = any;
@@ -80,6 +81,7 @@ export function cleanOverrides(input: Record<string, readonly string[]>): RoleOv
 export const PHONE_SETTINGS: Record<string, unknown> = {
   /** "Show password" on sign-in, per app (the phone also reads it before sign-in from /api/public-settings). */
   "auth.show_password": { web: true, mobile: true },
+  [SEARCH_FIELDS]: SEARCH_DEFAULT,
 };
 
 export async function phoneSettings(): Promise<Record<string, unknown>> {

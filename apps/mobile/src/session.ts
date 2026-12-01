@@ -62,6 +62,8 @@ export class Session {
   user: { id: string; name: string } | null = null;
   /** Role assignments from the server, saved for offline use; undefined until first known. */
   roles: RoleAssignment[] | undefined = undefined;
+  /** Role permissions and settings from Admin > Settings (via /api/me), saved for offline use. */
+  perms: secure.SavedPerms | undefined = undefined;
   notice: string | null = null; // an i18n key to show on the next screen
   /** On the change-password screen: true when an admin set the password and it must be replaced. */
   passwordForced = false;
@@ -125,6 +127,7 @@ export class Session {
     const saved = await secure.savedUser();
     this.user = saved ? { id: saved.id, name: saved.name } : null;
     this.roles = await secure.savedRoles.get();
+    this.perms = await secure.savedPerms.get();
     await this.checkClockOffline();
     const [tok, hasPin, notice, mustChange] = await Promise.all([secure.token.get(), secure.pin.isSet(), secure.pendingNotice.get(), secure.mustChangePassword.get()]);
     await this.refreshCounts();
@@ -184,7 +187,9 @@ export class Session {
         await this.clearRejections();
         // The previous person's tiles must not linger if the server sends no roles.
         this.roles = undefined;
+        this.perms = undefined;
         await secure.savedRoles.clear();
+        await secure.savedPerms.clear();
       }
       await secure.token.set(res.token);
       await secure.pendingNotice.clear();
@@ -415,6 +420,7 @@ export class Session {
     await secure.forgetAll();
     this.user = null;
     this.roles = undefined;
+    this.perms = undefined;
     this.status = { ...this.status, running: false, pending: 0, photosPending: 0, rejected: 0 };
     this.go("revoked");
   }
@@ -446,11 +452,18 @@ export class Session {
     }
     try {
       const me = await getMe(tok);
-      if (JSON.stringify(me.assignments) !== JSON.stringify(this.roles)) {
+      const perms = me.permissions ? { permissions: me.permissions, settings: me.settings ?? {} } : undefined;
+      const rolesChanged = JSON.stringify(me.assignments) !== JSON.stringify(this.roles);
+      const permsChanged = !!perms && JSON.stringify(perms) !== JSON.stringify(this.perms);
+      if (rolesChanged) {
         this.roles = me.assignments;
         await secure.savedRoles.set(me.assignments);
-        this.emit();
       }
+      if (permsChanged && perms) {
+        this.perms = perms;
+        await secure.savedPerms.set(perms);
+      }
+      if (rolesChanged || permsChanged) this.emit();
     } catch {
       // keep the saved roles
     }
