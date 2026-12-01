@@ -22,7 +22,7 @@ const FIELD_LABELS: Record<string, string> = {
   decommissionedOn: "capacity.decommissionedOn", evidenceUrl: "capacity.evidenceUrl", level: "common.level", section: "setup.section", shift: "common.shift",
   classroomId: "setup.classroom", termId: "setup.termNumber", levels: "setup.levels", dueOn: "setup.dueOn", firstNumber: "setup.firstNumber",
   lastNumber: "setup.lastNumber", assignedTo: "setup.assignedTo", kind: "setup.kind", value: "setup.value", reason: "setup.reason",
-  code: "list.code", tag: "setup.letter", phoneId: "setup.device", shiftsRunning: "setup.shiftsRunning", date: "common.date",
+  code: "list.code", remarks: "fb.remarks", measurement: "fb.measurement", heightCm: "fb.heightCm", weightKg: "fb.weightKg", permNumber: "student.permNumber", tag: "setup.letter", phoneId: "setup.device", shiftsRunning: "setup.shiftsRunning", date: "common.date",
 };
 
 export function fieldLabel(field: string, tr: Tr): string {

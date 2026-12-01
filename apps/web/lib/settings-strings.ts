@@ -14,6 +14,7 @@ export const settingsStrings = {
     resetDone: "Permissions are back to their defaults.",
     streams: { platform: "Whole programme", schools: "Schools", bamboo: "Bamboo", miombo: "Miombo", boreholes: "Boreholes" },
     fixedNote: "System administrators always keep access to this page.",
+    schoolsOptions: "Schools options", saveOptions: "Save options",
   },
   fr: {
     title: "Paramètres",
@@ -29,5 +30,6 @@ export const settingsStrings = {
     resetDone: "Les droits sont revenus aux valeurs par défaut.",
     streams: { platform: "Tout le programme", schools: "Écoles", bamboo: "Bambou", miombo: "Miombo", boreholes: "Forages" },
     fixedNote: "Les administrateurs système gardent toujours l'accès à cette page.",
+    schoolsOptions: "Options des écoles", saveOptions: "Enregistrer les options",
   },
 };

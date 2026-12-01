@@ -6,10 +6,11 @@ import { Notice, PageHeader } from "@/components/ui";
 import { Section, FormFooter } from "@/components/ui/layout";
 import { SubmitButton } from "@/components/ui/form";
 import { adminAccess } from "@/lib/access";
-import { loadSettings } from "@/lib/app-settings";
+import { getSetting, loadSettings } from "@/lib/app-settings";
+import { SEARCH_DEFAULT, SEARCH_FIELDS } from "@/lib/schools-settings";
 import { titled } from "@/lib/meta";
 import { permissions } from "@/lib/registry";
-import { savePermissionsAction } from "./actions";
+import { savePermissionsAction, saveSchoolsOptionsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("settings.title");
@@ -24,6 +25,8 @@ export default async function SettingsPage({ params, searchParams }: { params: P
   const s = (k: string) => t(locale, `settings.${k}`);
   const all = permissions.configurable();
   const groups = STREAM_ORDER.map((stream) => ({ stream, rows: all.filter((a) => a.stream === stream) })).filter((g) => g.rows.length > 0);
+  const search = await getSetting(SEARCH_FIELDS, SEARCH_DEFAULT);
+  const sc = (k: string) => t(locale, `schools.fb.${k}`);
   const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
   return (
@@ -67,6 +70,18 @@ export default async function SettingsPage({ params, searchParams }: { params: P
           <SubmitButton variant="secondary" name="reset" value="1">{s("reset")}</SubmitButton>
           <SubmitButton icon="check">{s("save")}</SubmitButton>
         </FormFooter>
+      </form>
+      <form action={saveSchoolsOptionsAction} id="schools-options">
+        <input type="hidden" name="locale" value={locale} />
+        <Section icon="school" title={s("schoolsOptions")}>
+          <fieldset className="opt-set">
+            <legend>{sc("searchFields")}</legend>
+            <label className="check-row"><input type="checkbox" name="search_name" defaultChecked={search.name} /> <span>{sc("searchName")}</span></label>
+            <label className="check-row"><input type="checkbox" name="search_class" defaultChecked={search.class} /> <span>{sc("searchClass")}</span></label>
+            <label className="check-row"><input type="checkbox" name="search_perm" defaultChecked={search.perm} /> <span>{sc("searchPerm")}</span></label>
+          </fieldset>
+          <FormFooter><SubmitButton small icon="check">{s("saveOptions")}</SubmitButton></FormFooter>
+        </Section>
       </form>
     </section>
   );

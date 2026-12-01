@@ -4,13 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { Field, Fields, FormFooter, Section, Stat, Stats, SubmitButton, Table } from "@/components/ui";
+import { ConfirmButton } from "@/components/ui/form";
 import { can, schoolFor, signedIn, today, tr as trFor } from "@/lib/schools";
 import { Flash, type SP } from "../../../flash";
 import { PrintButton } from "../../../print-button";
 import { plural } from "../../../text";
 import { fmtDate } from "../../format";
 import { byLevel, classLabel, studentName } from "../../labels";
-import { changeClass, recordLeaving, undoLeaving } from "../actions";
+import { addMeasurement, changeClass, deleteStudent, recordLeaving, removeMeasurement, undoLeaving } from "../actions";
 import { EditPupil } from "./edit-form";
 
 /** One pupil: details (editable), class and departure, fee statement and attendance summary. */
@@ -29,6 +30,9 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
   const saving = t(locale, "ui.form.saving");
   const base = `/${locale}/schools/${p.siteId}`;
   const canWrite = can(me, "student.write", p.siteId) && can(me, "enrolment.write", p.siteId);
+  const canDelete = can(me, "student.delete", p.siteId);
+  const see = { fees: can(me, "profile.fees", p.siteId), attendance: can(me, "profile.attendance", p.siteId), marks: can(me, "profile.marks", p.siteId) };
+  const measures = live(d.measurements ?? []).filter((m) => m.studentId === s.id).sort((a, b) => (a.measuredOn < b.measuredOn ? 1 : -1));
 
   const mine = live(d.enrolments).filter((e) => e.studentId === s.id).sort((a, b) => (a.enrolledOn < b.enrolledOn ? 1 : -1));
   const current = activeOn(mine, date)[0];
@@ -74,7 +78,7 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
   const editLabels = {
     lastName: el("lastName"), postName: el("postName"), firstName: el("firstName"), sex: el("sex"), female: el("female"), male: el("male"),
     dateOfBirth: el("dateOfBirth"), birthHint: el("birthHint"), birthYearEstimate: el("birthYearEstimate"), guardianName: el("guardianName"),
-    guardianPhone: el("guardianPhone"), village: el("village"), birthPlace: el("birthPlace"), idNumber: el("idNumber"), permNumber: el("permNumber"), bulletinHint: el("bulletinHint"), optional: tr("common.optional"), save: tr("pupil.saveDetails"), saving,
+    guardianPhone: el("guardianPhone"), village: el("village"), remarks: tr("fb.remarks"), birthPlace: el("birthPlace"), idNumber: el("idNumber"), permNumber: el("permNumber"), bulletinHint: el("bulletinHint"), optional: tr("common.optional"), save: tr("pupil.saveDetails"), saving,
     saved: tr("pupil.edited"), conflict: tr("err.conflict"), pupilGroup: tr("ux.pupilGroup"), familyGroup: tr("ux.familyGroup"), unsaved: tr("pupil.unsavedLeave"),
   };
 
@@ -129,7 +133,7 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
       <Section id="details" icon="user" title={tr("pupil.details")}>
         {canWrite ? (
           <EditPupil locale={locale} siteId={p.siteId} studentId={s.id} fv={fvs} today={date} l={editLabels}
-            v={{ lastName: s.lastName, postName: s.postName, firstName: s.firstName, sex: s.sex, dateOfBirth: s.dateOfBirth ?? "", birthYearEstimate: s.birthYearEstimate != null ? String(s.birthYearEstimate) : "", guardianName: s.guardianName, guardianPhone: s.guardianPhone, village: s.village, birthPlace: s.birthPlace ?? "", idNumber: s.idNumber ?? "", permNumber: s.permNumber ?? "" }} />
+            v={{ lastName: s.lastName, postName: s.postName, firstName: s.firstName, sex: s.sex, dateOfBirth: s.dateOfBirth ?? "", birthYearEstimate: s.birthYearEstimate != null ? String(s.birthYearEstimate) : "", guardianName: s.guardianName, guardianPhone: s.guardianPhone, village: s.village, birthPlace: s.birthPlace ?? "", idNumber: s.idNumber ?? "", permNumber: s.permNumber ?? "", remarks: s.remarks ?? "" }} />
         ) : (
           <dl className="pupil-dl">
             <dt>{el("sex")}</dt><dd>{s.sex === "F" ? el("female") : el("male")}</dd>
@@ -140,11 +144,36 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
             <dt>{el("birthPlace")}</dt><dd>{s.birthPlace || "—"}</dd>
             <dt>{el("idNumber")}</dt><dd>{s.idNumber || "—"}</dd>
             <dt>{el("permNumber")}</dt><dd>{s.permNumber || "—"}</dd>
+            <dt>{tr("fb.remarks")}</dt><dd>{s.remarks || "—"}</dd>
           </dl>
         )}
       </Section>
 
-      <div id="statement">
+      <Section id="growth" icon="chart" title={tr("fb.growth")} description={tr("fb.growthHint")} flush>
+        <Table flush rows={measures} rowKey={(m) => m.id} empty={tr("fb.noMeasures")} emptyIcon="chart" columns={[
+          { key: "d", header: tr("fb.measuredOn"), render: (m) => fmtDate(m.measuredOn, locale) },
+          { key: "h", header: tr("fb.heightCm"), numeric: true, render: (m) => (m.heightCm ?? "—") },
+          { key: "w", header: tr("fb.weightKg"), numeric: true, render: (m) => (m.weightKg ?? "—") },
+          ...(canWrite ? [{ key: "x", header: "", shrink: true, render: (m: (typeof measures)[number]) => (
+            <form action={removeMeasurement}>{hidden}<input type="hidden" name="measurementId" value={m.id} />
+              <ConfirmButton label={tr("fb.removeMeasure")} confirm={tr("fb.removeMeasure")} yes={tr("fb.removeMeasure")} no={tr("common.cancel")} />
+            </form>
+          ) }] : []),
+        ]} />
+        {canWrite && (
+          <form action={addMeasurement} className="pupil-inline growth-add">
+            {hidden}
+            <Fields>
+              <Field span={4} label={tr("fb.measuredOn")}><input type="date" name="measuredOn" defaultValue={date} max={date} required /></Field>
+              <Field span={4} label={tr("fb.heightCm")}><input type="number" name="heightCm" min={30} max={250} step="0.1" inputMode="decimal" /></Field>
+              <Field span={4} label={tr("fb.weightKg")}><input type="number" name="weightKg" min={5} max={200} step="0.1" inputMode="decimal" /></Field>
+            </Fields>
+            <FormFooter><SubmitButton small variant="secondary" icon="plus" pending={saving}>{tr("fb.addMeasure")}</SubmitButton></FormFooter>
+          </form>
+        )}
+      </Section>
+
+      {see.fees && <div id="statement">
         <Section id="fees" flush icon="coins" title={tr("pupil.statement")} description={year ? `${year.label} · ${tr("pupil.asAt", { date: fmtDate(date, locale) })}` : undefined}
           actions={<PrintButton target="statement" label={tr("print.statement")} />}>
           <div className="print-only print-head"><strong>{d.site.name}</strong> · {studentName(s)} · {s.studentNumber}{cls ? ` · ${classLabel(cls, tr, LV)}` : ""}</div>
@@ -175,9 +204,9 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
             { key: "v", header: "", render: (r) => (r.voidedAt ? <span className="pill bad">{tr("fees.voided")}{r.voidReason ? `${C}${r.voidReason}` : ""}</span> : null) },
           ]} />
         </Section>
-      </div>
+      </div>}
 
-      <Section id="attendance" icon="check" title={tr("pupil.attendance")} description={e ? tr("pupil.since", { date: fmtDate(e.enrolledOn, locale) }) : undefined}>
+      {see.attendance && <Section id="attendance" icon="check" title={tr("pupil.attendance")} description={e ? tr("pupil.since", { date: fmtDate(e.enrolledOn, locale) }) : undefined}>
         <Stats>
           <Stat label={tr("attendance.rate")} value={rate === null ? "—" : `${rate} %`} hint={plural(locale, tr, "pupil.registers", regDays.size)} />
           <Stat label={tr("pupil.absentDays")} value={absentDays.size} hint={[...byReason].map(([r, n]) => `${tr(`attendance.reasons.${r}`)}${C}${n}`).join(" · ") || undefined} />
@@ -186,7 +215,18 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
         {absences.length > 0 && (
           <p className="pupil-note">{tr("pupil.lastAbsences")}{C}{absences.slice(0, 8).map((a) => `${fmtDate(a.date, locale)} (${tr(`attendance.reasons.${a.reason}`)})`).join(" · ")}</p>
         )}
-      </Section>
+      </Section>}
+
+      {see.marks && e && <Section id="marks" icon="list" title={tr("fb.marks")} actions={<Link className="btn secondary sm" href={`${base}/marks/pupil/${s.id}`}>{tr("fb.seeMarks")}</Link>}>
+        <p className="muted" style={{ margin: 0 }}>{live(d.marks).some((m) => m.studentId === s.id) ? tr("fb.marksSummary", { n: live(d.marks).filter((m) => m.studentId === s.id && m.score !== null).length }) : tr("fb.noMarks")}</p>
+      </Section>}
+
+      {canDelete && (
+        <form action={deleteStudent} className="no-print pupil-delete">
+          {hidden}
+          <ConfirmButton label={tr("fb.deletePupil")} text={tr("fb.deletePupil")} confirm={tr("fb.deleteConfirm", { name: studentName(s) })} yes={tr("fb.deletePupil")} no={tr("common.cancel")} small={false} />
+        </form>
+      )}
     </div>
   );
 }
