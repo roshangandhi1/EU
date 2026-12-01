@@ -41,7 +41,15 @@ export function checkRoom(f: Classroom): Problem | null {
 export function checkClass(f: SchoolClass, classes: readonly Synced<SchoolClass>[], self?: string): Problem | null {
   if (!/^[A-Z]{1,2}$/.test(f.section)) return p("section", ["section"]);
   const same = liveRows(classes, self).some((c) => c.academicYearId === f.academicYearId && c.level === f.level && c.section === f.section && c.shift === f.shift);
-  return same ? p("classTaken", ["level", "section", "shift"]) : null;
+  if (same) return p("classTaken", ["level", "section", "shift"]);
+  const code = (f as { code?: string | null }).code;
+  if (code) {
+    if (!/^[A-Z0-9]{1,12}$/.test(code)) return p("classCode", ["code"]);
+    // A code names one class in its year, so imports and lists can't mix two classes up.
+    const taken = liveRows(classes, self).some((c) => c.academicYearId === f.academicYearId && ((c as { code?: string | null }).code === code || `${c.level}${c.section}` === code));
+    if (taken) return p("codeTaken", ["code"], { code });
+  }
+  return null;
 }
 
 export function checkFeeItem(f: Pick<FeeItem, "levels" | "name">): Problem | null {

@@ -12,8 +12,10 @@ export function levelLabel(n: number, tr: Tr, levels?: readonly LevelDef[]): str
   return n === 1 ? tr("levelFirst") : tr("levelName", { n });
 }
 
-export function classLabel(c: Pick<SchoolClass, "level" | "section" | "shift">, tr: Tr, levels?: readonly LevelDef[]): string {
-  return `${levelLabel(c.level, tr, levels)} ${c.section} · ${tr(`shift.${c.shift}`)}`;
+export function classLabel(c: Pick<SchoolClass, "level" | "section" | "shift"> & { code?: string | null; name?: string | null }, tr: Tr, levels?: readonly LevelDef[]): string {
+  // A class named or coded in Setup ("CPPA", "1re Humanités Pédagogiques") shows that instead.
+  const own = c.name?.trim() || c.code?.trim();
+  return `${own || `${levelLabel(c.level, tr, levels)} ${c.section}`} · ${tr(`shift.${c.shift}`)}`;
 }
 
 export function studentName(s: Pick<Student, "firstName" | "lastName" | "postName">): string {

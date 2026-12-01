@@ -1,8 +1,8 @@
-import { activeOn, absenceReason, attendanceRate, chronicAbsentees, classDay, live, levelsOf } from "@eu/schools";
+import { activeOn, absenceReason, attendanceRate, chronicAbsentees, classDay, dayAverage, live, levelsOf } from "@eu/schools";
 import { t } from "@eu/core/i18n";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { EmptyRow, Notice, Section, Table } from "@/components/ui";
+import { EmptyRow, Notice, Section, Stat, Stats, Table } from "@/components/ui";
 import { can, schoolFor, signedIn, today, tr as trFor } from "@/lib/schools";
 import { Flash, param, type SP } from "../../flash";
 import { byLevel, classLabel, studentName } from "../labels";
@@ -45,6 +45,12 @@ export default async function Attendance({ params, searchParams }: { params: Pro
     : !years.some((y) => y.startsOn <= date && y.endsOn >= date) ? tr("att.outsideYear")
     : terms.length > 0 && !terms.some((x) => x.startsOn <= date && x.endsOn >= date) ? tr("att.outsideTerm") : null;
   const next = schoolDay(date, 1);
+  // Average attendance for the day, worked out from the rolls done (whole school, and the open class).
+  const dayYear = years.find((y) => y.startsOn <= date && y.endsOn >= date);
+  const dayClasses = classes.filter((c) => c.academicYearId === dayYear?.id).map((c) => c.id);
+  const avg = dayAverage(date, dayClasses, d.enrolments, d.absences, d.registers, d.years);
+  const avgClass = selected ? dayAverage(date, [selected.id], d.enrolments, d.absences, d.registers, d.years) : null;
+  const pct = (x: number | null) => (x === null ? "—" : `${Math.round(x)} %`);
 
   const register = selected && (() => {
     const roster = activeOn(d.enrolments, date, d.years)
@@ -103,6 +109,16 @@ export default async function Attendance({ params, searchParams }: { params: Pro
         </div>
       </div>
 
+      <div className="att-average">
+        <Stats>
+          <Stat label={`${tr("fb.avgToday")} · ${tr("fb.wholeSchool")}`} value={pct(avg.percent)}
+            hint={avg.taken ? `${avg.present} / ${avg.enrolled} · ${tr("fb.avgHint", { taken: avg.taken, total: avg.classes })}` : tr("fb.avgNone")} />
+          {avgClass && selected && (
+            <Stat label={`${tr("fb.avgToday")} · ${classLabel(selected, tr, LV)}`} value={pct(avgClass.percent)}
+              hint={avgClass.taken ? `${avgClass.present} / ${avgClass.enrolled}` : tr("attendance.notTaken")} />
+          )}
+        </Stats>
+      </div>
       {dayWarning && <Notice tone="warning">{dayWarning}</Notice>}
       {register}
 
