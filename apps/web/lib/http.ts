@@ -2,6 +2,7 @@ import { getDb, type Db } from "@eu/db/client";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { resolveToken, SESSION_COOKIE, type Principal } from "./auth";
+import { loadSettings } from "./app-settings";
 
 export function db(): Db {
   return getDb();
@@ -24,7 +25,7 @@ export async function authenticate(
   const header = req.headers.get("authorization");
   const bearer = header?.startsWith("Bearer ") ? header.slice(7) : null;
   const token = bearer ?? (await cookies()).get(SESSION_COOKIE)?.value ?? null;
-  const r = await resolveToken(db(), token);
+  const [r] = await Promise.all([resolveToken(db(), token), loadSettings()]);
   if (!r.ok) return { ok: false, res: json({ error: r.reason }, 401) };
   if (r.principal.mustChangePassword && r.principal.kind === "web" && !opts.allowPasswordChange)
     return { ok: false, res: json({ error: "password_change_required" }, 403) };

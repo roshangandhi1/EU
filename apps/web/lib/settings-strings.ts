@@ -1,0 +1,33 @@
+/** Strings for Admin > Settings (namespace "settings"). */
+export const settingsStrings = {
+  en: {
+    title: "Settings",
+    intro: "Choose what each role may do and see. Changes apply at once on the web, and on phones at their next sync.",
+    perms: "Role permissions",
+    permsIntro: "Tick the roles that hold each permission. A role assigned to one school or site only holds it there.",
+    permission: "Permission",
+    isDefault: "Default",
+    changed: "Changed",
+    save: "Save permissions",
+    reset: "Back to defaults",
+    saved: "Permissions saved.",
+    resetDone: "Permissions are back to their defaults.",
+    streams: { platform: "Whole programme", schools: "Schools", bamboo: "Bamboo", miombo: "Miombo", boreholes: "Boreholes" },
+    fixedNote: "System administrators always keep access to this page.",
+  },
+  fr: {
+    title: "Paramètres",
+    intro: "Choisissez ce que chaque rôle peut faire et voir. Les changements s'appliquent tout de suite sur le web, et sur les téléphones à leur prochaine synchronisation.",
+    perms: "Droits par rôle",
+    permsIntro: "Cochez les rôles qui ont chaque droit. Un rôle attribué à une seule école ou un seul site n'a ce droit que là.",
+    permission: "Droit",
+    isDefault: "Par défaut",
+    changed: "Modifié",
+    save: "Enregistrer les droits",
+    reset: "Revenir aux valeurs par défaut",
+    saved: "Droits enregistrés.",
+    resetDone: "Les droits sont revenus aux valeurs par défaut.",
+    streams: { platform: "Tout le programme", schools: "Écoles", bamboo: "Bambou", miombo: "Miombo", boreholes: "Forages" },
+    fixedNote: "Les administrateurs système gardent toujours l'accès à cette page.",
+  },
+};

@@ -7,6 +7,7 @@ import { forestryActions, forestryEntities, registerForestryStrings } from "@eu/
 import { publicMapStrings } from "@eu/maps";
 import { dashboardActions } from "./dashboard-actions";
 import { dashboardStrings } from "./dashboard-strings";
+import { settingsStrings } from "./settings-strings";
 import { uiStrings } from "./ui-strings";
 
 /**
@@ -32,3 +33,4 @@ registerBoreholesStrings();
 registerNamespace("publicmap", publicMapStrings);
 registerNamespace("dashboard", dashboardStrings);
 registerNamespace("ui", uiStrings);
+registerNamespace("settings", settingsStrings);
