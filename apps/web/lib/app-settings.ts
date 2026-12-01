@@ -79,6 +79,8 @@ export function cleanOverrides(input: Record<string, readonly string[]>): RoleOv
  * when the Android app needs it; everything else stays on the server.
  */
 export const PHONE_SETTINGS: Record<string, unknown> = {
+  /** "Show password" on sign-in, per app (the phone also reads it before sign-in from /api/public-settings). */
+  "auth.show_password": { web: true, mobile: true },
   [SEARCH_FIELDS]: SEARCH_DEFAULT,
 };
 

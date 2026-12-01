@@ -7,7 +7,7 @@ type Labels = { email: string; password: string; submit: string; invalid: string
  * Sign-in. After success the person lands on the app in their own language (from their profile),
  * keeping a ?next= path inside the app when there is one.
  */
-export function LoginForm({ locale, labels }: { locale: string; labels: Labels }) {
+export function LoginForm({ locale, labels, reveal = true }: { locale: string; labels: Labels; reveal?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
@@ -44,12 +44,16 @@ export function LoginForm({ locale, labels }: { locale: string; labels: Labels }
       </label>
       <label>
         {labels.password}
-        <span className="pw-row">
-          <input name="password" type={show ? "text" : "password"} autoComplete="current-password" required />
-          <button type="button" className="btn ghost sm" aria-pressed={show} aria-label={show ? labels.hideAria : labels.showAria} onClick={() => setShow(!show)}>
-            {show ? labels.hide : labels.show}
-          </button>
-        </span>
+        {reveal ? (
+          <span className="pw-row">
+            <input name="password" type={show ? "text" : "password"} autoComplete="current-password" required />
+            <button type="button" className="btn ghost sm" aria-pressed={show} aria-label={show ? labels.hideAria : labels.showAria} onClick={() => setShow(!show)}>
+              {show ? labels.hide : labels.show}
+            </button>
+          </span>
+        ) : (
+          <input name="password" type="password" autoComplete="current-password" required />
+        )}
       </label>
       {error && <p role="alert" className="error">{error}</p>}
       <button className="btn" disabled={busy} aria-busy={busy || undefined}>{busy ? <><span className="spinner" aria-hidden />{labels.busy}</> : labels.submit}</button>

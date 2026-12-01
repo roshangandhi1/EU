@@ -30,6 +30,8 @@ export type FileMeta = z.infer<typeof fileMetaSchema>;
 export interface BlobStore {
   put(path: string, bytes: Uint8Array, mime: string): Promise<void>;
   get(path: string): Promise<{ stream: ReadableStream<Uint8Array>; mime: string } | null>;
+  /** Erases stored files; optional (the test store may not implement it). */
+  del?(paths: string[]): Promise<void>;
 }
 
 export interface FileContext {

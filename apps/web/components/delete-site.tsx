@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ConfirmButton, SubmitButton } from "@/components/ui/form";
-import { deleteSiteAction, previewDelete, restoreSiteAction, type DeletePreview } from "@/lib/delete-actions";
+import { deleteSiteAction, previewDelete, previewPurge, purgeSiteAction, restoreSiteAction, type DeletePreview, type PurgePreview } from "@/lib/delete-actions";
 
 export interface DeleteLabels {
   action: string; title: string; loading: string; alsoGoes: string; nothingLinked: string; effect: string;
@@ -96,5 +96,77 @@ export function RestoreSite({ siteId, kind, name, locale, back, labels }: {
         yes={labels.restore} no={labels.no} pending={labels.restoring} />
       {failure && <p className="del-error small" role="alert">{failure === "code_taken" ? labels.codeTaken : failure === "forbidden" ? labels.forbidden : labels.restoreFailed.replace("{reason}", failure)}</p>}
     </form>
+  );
+}
+
+export interface PurgeLabels {
+  action: string; title: string; loading: string; erases: string; records: string; photos: string; warning: string; typeName: string;
+  yes: string; no: string; deleting: string; failed: string; forbidden: string; mismatch: string; notArchived: string; hasChildren: string; network: string;
+}
+
+/**
+ * Permanent delete of one archived site: a danger button opening a dialog that counts what will be
+ * erased and asks the person to type the site's name before the button unlocks.
+ */
+export function PurgeSite({ siteId, name, locale, back, labels }: { siteId: string; name: string; locale: "en" | "fr"; back: string; labels: PurgeLabels }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState<PurgePreview | "loading" | "network" | null>(null);
+  const [typed, setTyped] = useState("");
+  const [state, action] = useActionState(purgeSiteAction, null);
+  const open = async () => {
+    setTyped("");
+    ref.current?.showModal();
+    setPreview("loading");
+    try { setPreview(await previewPurge(siteId)); } catch { setPreview("network"); }
+  };
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const away = (e: MouseEvent) => { if (e.target === d) d.close(); };
+    d.addEventListener("click", away);
+    return () => d.removeEventListener("click", away);
+  }, []);
+  const ready = preview && typeof preview === "object" && preview.ok ? preview : null;
+  const failure = state && !state.ok ? state.reason : preview && typeof preview === "object" && !preview.ok ? preview.reason : null;
+  const matches = typed.trim() === name.trim();
+  const fmt = (n: number) => n.toLocaleString(locale === "fr" ? "fr-FR" : "en-GB");
+  const msg = (r: string) => r === "forbidden" ? labels.forbidden : r === "name_mismatch" ? labels.mismatch : r === "not_archived" ? labels.notArchived : r === "has_children" ? labels.hasChildren : labels.failed.replace("{reason}", r);
+  return (
+    <>
+      <button type="button" className="btn secondary sm purge-btn" onClick={(e) => { e.stopPropagation(); void open(); }}>
+        <Icon name="trash" size={15} /> {labels.action}
+      </button>
+      <dialog ref={ref} className="del-dialog" aria-labelledby={`purge-${siteId}`} onClick={(e) => e.stopPropagation()}>
+        <form action={action} className="del-panel">
+          <input type="hidden" name="siteId" value={siteId} />
+          <input type="hidden" name="locale" value={locale} /><input type="hidden" name="back" value={back} />
+          <div className="del-head">
+            <span className="del-icon"><Icon name="trash" size={20} /></span>
+            <h2 id={`purge-${siteId}`}>{labels.title.replace("{name}", name)}</h2>
+          </div>
+          {preview === "loading" && <p className="muted"><span className="spinner" aria-hidden /> {labels.loading}</p>}
+          {preview === "network" && <p className="del-error">{labels.network}</p>}
+          {ready && (
+            <>
+              <p>{labels.erases.replace("{name}", name)}</p>
+              <ul className="del-list">
+                <li><span>{labels.records}</span><strong>{fmt(ready.records)}</strong></li>
+                <li><span>{labels.photos}</span><strong>{fmt(ready.photos)}</strong></li>
+              </ul>
+              <p className="purge-warning" role="note"><Icon name="alert" size={16} /> <span>{labels.warning}</span></p>
+              <label className="del-reason">
+                <span>{labels.typeName.replace("{name}", name)}</span>
+                <input name="confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} aria-invalid={typed !== "" && !matches} />
+              </label>
+            </>
+          )}
+          {failure && <p className="del-error" role="alert">{msg(failure)}</p>}
+          <div className="del-actions">
+            <button type="button" className="btn ghost" onClick={() => ref.current?.close()}>{labels.no}</button>
+            <SubmitButton variant="danger" icon="trash" pending={labels.deleting} disabled={!ready || !matches}>{labels.yes}</SubmitButton>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }

@@ -43,7 +43,7 @@ export interface DemoStatus {
 }
 
 /** Sites the demo loader created (whether still active or not). */
-async function demoSiteIds(db: Db): Promise<string[]> {
+export async function demoSiteIds(db: Db): Promise<string[]> {
   const d = db as AnyDb;
   const ids = new Set<string>();
   for (const t of [schoolsTables.schoolSchools, plotTable, boreholeTable] as AnyDb[]) {
