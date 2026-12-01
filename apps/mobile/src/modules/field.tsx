@@ -5,6 +5,7 @@ import type { ModuleKey } from "../access";
 import type { Session } from "../session";
 import { BoreholesHome } from "./boreholes/BoreholesHome";
 import { ForestryHome } from "./forestry/ForestryHome";
+import { OpsHome } from "./ops/OpsHome";
 import { SchoolsApp } from "./schools";
 
 registerForestryStrings();
@@ -17,6 +18,7 @@ const ENTITY: Record<ModuleKey, { entity: string; code: string }> = {
   boreholes: { entity: "boreholes.borehole", code: "code" },
   bamboo: { entity: "bamboo.plot", code: "code" },
   miombo: { entity: "miombo.plot", code: "code" },
+  forestry: { entity: "forestry.ops_entry", code: "note" },
 };
 
 /**
@@ -29,7 +31,7 @@ export function useModuleCounts(session: Session): ModuleCounts | null {
   useEffect(() => {
     let live = true;
     void (async () => {
-      const out = { schools: 0, boreholes: 0, bamboo: 0, miombo: 0, demo: false } as ModuleCounts;
+      const out = { schools: 0, boreholes: 0, bamboo: 0, miombo: 0, forestry: 0, demo: false } as ModuleCounts;
       for (const [key, def] of Object.entries(ENTITY) as [ModuleKey, (typeof ENTITY)[ModuleKey]][]) {
         const rows = (await session.client.list(def.entity)).filter((r) => !r.voidedAt);
         out[key] = rows.length;
@@ -48,5 +50,6 @@ export function useModuleCounts(session: Session): ModuleCounts | null {
 export function openModule(key: ModuleKey, session: Session, close: () => void): ReactNode {
   if (key === "schools") return <SchoolsApp session={session} onExit={close} />;
   if (key === "boreholes") return <BoreholesHome session={session} onBack={close} />;
+  if (key === "forestry") return <OpsHome session={session} onBack={close} />;
   return <ForestryHome session={session} stream={key} onBack={close} />;
 }

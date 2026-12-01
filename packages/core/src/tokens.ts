@@ -34,6 +34,7 @@ export const streamAccent = {
   bamboo: "#7FA02B",
   miombo: "#D9861A",
   boreholes: "#2B7BB9",
+  forestry: colors.gcGreen,
   platform: colors.gcGreen,
 } as const;
 
