@@ -117,7 +117,15 @@ async function plantingInput(fd: FormData, stream: ForestryStream): Promise<Plan
   const team = str(fd, "team");
   const notes = str(fd, "notes");
   if (team.length > 200 || notes.length > 4000) return null;
-  return { plantedOn: on, lines, isGapFilling: rules.replacement && str(fd, "kind") === "gap", team: team || null, notes: notes || null };
+  // Bamboo: hectares covered; blank or the whole plot is stored as "whole plot" (null).
+  let areaPlantedHa: number | null = null;
+  if (rules.entry === "per_ha" && str(fd, "areaPlantedHa")) {
+    const a = Number(str(fd, "areaPlantedHa").replace(/[\s\u202f]/g, "").replace(",", "."));
+    if (!Number.isFinite(a) || a <= 0 || a > 100_000) return null;
+    const plotHa = Number(str(fd, "plotAreaHa")) || 0;
+    areaPlantedHa = plotHa > 0 && Math.abs(a - plotHa) < 0.005 ? null : Math.round(a * 100) / 100;
+  }
+  return { plantedOn: on, lines, isGapFilling: rules.replacement && str(fd, "kind") === "gap", areaPlantedHa, team: team || null, notes: notes || null };
 }
 
 export async function addPlantingAction(fd: FormData) {

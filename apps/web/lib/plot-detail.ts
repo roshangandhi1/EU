@@ -2,7 +2,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { files, users } from "@eu/db";
 import { boundaryApprovals, monitoringVisits, plantingEvents, plotBoundaries, plots } from "@eu/forestry/db/schema";
-import { areaHa, estimateStocking, evaluatePlot, plantingRules, plantsOnLine, type ForestryStream, type PlantingLine, type PlotInput, type PlotResult, type StockingEstimate } from "@eu/forestry";
+import { areaHa, estimateStocking, evaluatePlot, plantingRules, plantsOfEvent, type ForestryStream, type PlantingLine, type PlotInput, type PlotResult, type StockingEstimate } from "@eu/forestry";
 import { loadSettings, loadStream, photoUploads, rulesFrom, type StreamSettings } from "@eu/forestry/server";
 import type { MultiPolygon } from "geojson";
 import { db } from "./http";
@@ -31,7 +31,7 @@ export interface PlotExtras {
  */
 export function plotExtras(p: Pick<PlotInput, "plantings" | "visits" | "stream">, areaHa: number): PlotExtras {
   const live = p.plantings.filter((e) => !e.voidedAt);
-  const count = (es: typeof live) => Math.round(es.reduce((n, e) => n + e.lines.reduce((m, l) => m + plantsOnLine(l, areaHa), 0), 0));
+  const count = (es: typeof live) => Math.round(es.reduce((n, e) => n + plantsOfEvent(e, areaHa), 0));
   const first = live.filter((e) => !e.isGapFilling).map((e) => e.plantedOn).sort()[0] ?? live.map((e) => e.plantedOn).sort()[0] ?? null;
   const sampled = p.visits.filter((v) => !v.voidedAt && v.samples.length > 0).sort((a, b) => (a.visitedOn < b.visitedOn ? 1 : -1))[0];
   const est = sampled ? estimateStocking(sampled.samples) : null;
@@ -54,7 +54,7 @@ export interface PlotDetail {
   latest: { id: string; geom: MultiPolygon; source: string; recordedAt: Date; areaHa: number } | null;
   latestApproved: boolean;
   approval: { effectiveFrom: string; checkedAgainst: string | null; boundaryId: string } | null;
-  plantings: { id: string; plantedOn: string; isGapFilling: boolean; lines: PlantingLine[]; team: string | null; notes: string | null; by: string; photos: string[] }[];
+  plantings: { id: string; plantedOn: string; isGapFilling: boolean; lines: PlantingLine[]; areaPlantedHa: number | null; team: string | null; notes: string | null; by: string; photos: string[] }[];
   visits: { id: string; visitedOn: string; by: string; estimate: StockingEstimate | null; threats: string[]; meanHeightCm: number | null; photos: string[] }[];
 }
 
@@ -94,7 +94,7 @@ export async function loadPlotDetail(stream: ForestryStream, siteId: string, asA
     approval: approval ? { effectiveFrom: approval.effectiveFrom, checkedAgainst: approval.checkedAgainst ?? null, boundaryId: approval.boundaryId } : null,
     plantings: pls
       .sort((a: any, b: any) => (a.plantedOn < b.plantedOn ? 1 : -1))
-      .map((e: any) => ({ id: e.id, plantedOn: e.plantedOn, isGapFilling: e.isGapFilling, lines: e.lines, team: e.team ?? null, notes: e.notes ?? null, by: names.get(e.createdBy) ?? "—", photos: (e.photos ?? []).filter((p: string) => uploaded.has(p)) })),
+      .map((e: any) => ({ id: e.id, plantedOn: e.plantedOn, isGapFilling: e.isGapFilling, lines: e.lines, areaPlantedHa: e.areaPlantedHa ?? null, team: e.team ?? null, notes: e.notes ?? null, by: names.get(e.createdBy) ?? "—", photos: (e.photos ?? []).filter((p: string) => uploaded.has(p)) })),
     visits: vs
       .sort((a: any, b: any) => (a.visitedOn < b.visitedOn ? 1 : -1))
       .map((v: any) => ({

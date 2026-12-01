@@ -104,7 +104,7 @@ export async function loadStream(db: Db, stream: ForestryStream): Promise<{ plot
     targetDensityPerHa: p.targetDensityPerHa,
     boundaries: by(bounds, p.scopeId).map((b: any) => ({ ...stamp(b), areaHa: areaHa(b.geom), geom: b.geom })),
     approvals: by(approvals, p.scopeId).map((a: any) => ({ ...stamp(a), boundaryId: a.boundaryId, effectiveFrom: a.effectiveFrom })),
-    plantings: by(plantings, p.scopeId).map((e: any) => ({ ...stamp(e), plantedOn: e.plantedOn, lines: e.lines, isGapFilling: e.isGapFilling, photos: e.photos })),
+    plantings: by(plantings, p.scopeId).map((e: any) => ({ ...stamp(e), plantedOn: e.plantedOn, lines: e.lines, isGapFilling: e.isGapFilling, photos: e.photos, areaPlantedHa: e.areaPlantedHa ?? null })),
     visits: by(visits, p.scopeId).map((v: any) => ({ ...stamp(v), visitedOn: v.visitedOn, samples: v.samples, photos: v.photos })),
   }));
 
@@ -347,6 +347,8 @@ export interface PlantingInput {
   /** Bamboo: plants per hectare (`perHa`); miombo: plants counted (`count`). */
   lines: PlantingLine[];
   isGapFilling: boolean;
+  /** Bamboo: hectares covered when not the whole plot. */
+  areaPlantedHa?: number | null;
   team?: string | null;
   notes?: string | null;
 }
@@ -359,7 +361,7 @@ export async function addPlanting(ctx: ServerCtx, stream: ForestryStream, siteId
   const now = ctx.now?.() ?? new Date();
   const id = randomUUID();
   const fields = {
-    plantedOn: p.plantedOn, lines: p.lines, isGapFilling: p.isGapFilling, team: p.team ?? null, notes: p.notes ?? null,
+    plantedOn: p.plantedOn, lines: p.lines, isGapFilling: p.isGapFilling, areaPlantedHa: p.areaPlantedHa ?? null, team: p.team ?? null, notes: p.notes ?? null,
     photos: keep.photos ?? [], spacingM: keep.spacingM ?? null, gpsLat: keep.gpsLat ?? null, gpsLng: keep.gpsLng ?? null, gpsAccuracyM: keep.gpsAccuracyM ?? null,
   };
   const res = await handlePush(ctx, { deviceNow: now.toISOString(), mutations: [{ mutationId: randomUUID(), entity: `${stream}.planting`, recordId: id, op: "insert", scopeId: siteId, deviceTime: now.toISOString(), fields }] });

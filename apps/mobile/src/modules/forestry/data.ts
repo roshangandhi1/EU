@@ -1,4 +1,4 @@
-import { areaHa, plantsOnLine, type ForestryStream, type PlantingLine, type SpeciesOption } from "@eu/forestry/mobile";
+import { areaHa, plantsOfEvent, type ForestryStream, type PlantingLine, type SpeciesOption } from "@eu/forestry/mobile";
 import type { SyncClient } from "@eu/sync/client";
 
 type Geom = { type: "MultiPolygon"; coordinates: number[][][][] };
@@ -39,7 +39,7 @@ export async function loadPlots(client: SyncClient, stream: ForestryStream): Pro
     const g = latest.get(scope)?.geom;
     const ha = g ? areaHa(g) : 0;
     const cur = tally.get(scope) ?? { n: 0, total: 0 };
-    tally.set(scope, { n: cur.n + 1, total: cur.total + lines.reduce((s, l) => s + plantsOnLine(l, ha), 0) });
+    tally.set(scope, { n: cur.n + 1, total: cur.total + plantsOfEvent({ lines, areaPlantedHa: (p.areaPlantedHa as number | null | undefined) ?? null }, ha) });
   }
   return plots
     .filter(live)
