@@ -9,9 +9,10 @@ import { permissions } from "@/lib/registry";
 import { todayDrc } from "@/lib/dates";
 import { NoAccess } from "@/components/no-access";
 import { Icon } from "@/components/icons";
-import { Field, Fields, FormFooter, Notice, PageHeader, Section, SubmitButton } from "@/components/ui";
+import { Field, Fields, FormFooter, Notice, PageHeader, Section, SubmitButton, Table } from "@/components/ui";
 import { titled } from "@/lib/meta";
-import { saveCriteriaAction } from "./actions";
+import { saveCriteriaAction, saveTicketTypesAction } from "./actions";
+import { ticketTypesFrom } from "@eu/boreholes";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("boreholes.cfg.title");
@@ -34,6 +35,7 @@ export default async function BoreholeSettingsPage({ params, searchParams }: {
   const sp = await searchParams;
   const settings = await loadSettings(db());
   const cr = criteriaFrom(settings.criteria);
+  const types = ticketTypesFrom(settings.ticketTypes);
   const today = todayDrc();
   const { rows, counted } = await loadBoreholes(db(), today, "captured", today);
   const f = (k: string) => t(locale, `ui.form.${k}`);
@@ -45,7 +47,8 @@ export default async function BoreholeSettingsPage({ params, searchParams }: {
       <Link className="back-link" href={`/${locale}/boreholes`}><Icon name="back" size={16} />{b("detail.back")}</Link>
       <PageHeader icon={<Icon name="wrench" size={24} />} eyebrow={b("title")} title={b("cfg.title")} subtitle={b("cfg.subtitle")} />
       {sp.ok === "saved" && <Notice tone="success">{b("cfg.saved")}</Notice>}
-      {sp.error && <Notice tone="error">{sp.error === "invalid" ? b("cfg.invalid") : sp.error === "forbidden" ? b("cfg.admin_only") : b("err.unknown", { reason: sp.error })}</Notice>}
+      {sp.ok === "types" && <Notice tone="success">{b("cfg.types_saved")}</Notice>}
+      {sp.error && <Notice tone="error">{sp.error === "types_invalid" ? b("cfg.types_invalid") : sp.error === "invalid" ? b("cfg.invalid") : sp.error === "forbidden" ? b("cfg.admin_only") : b("err.unknown", { reason: sp.error })}</Notice>}
       {!canEdit && <Notice tone="info">{b("cfg.admin_only")}</Notice>}
       <Section id="criteria" icon="check" title={b("cfg.criteria")} description={b("cfg.criteria_intro")}>
         <p className="muted" style={{ marginTop: 0 }}>{b("cfg.preview", { n: counted, total: rows.length })}</p>
@@ -66,6 +69,33 @@ export default async function BoreholeSettingsPage({ params, searchParams }: {
             </Field>
           </Fields>
           {canEdit && <FormFooter><SubmitButton icon="check" pending={f("saving")}>{b("cfg.save")}</SubmitButton></FormFooter>}
+        </form>
+      </Section>
+      <Section id="types" icon="tag" title={b("cfg.types")} description={b("cfg.types_intro")} flush>
+        <form action={saveTicketTypesAction}>
+          <input type="hidden" name="locale" value={locale} />
+          <div className="fsec-flush-table">
+            <Table
+              flush
+              rows={[...types.map((tp, i) => ({ tp, i })), { tp: null, i: types.length }, { tp: null, i: types.length + 1 }]}
+              rowKey={(r) => r.tp?.key ?? `new-${r.i}`}
+              empty=""
+              columns={[
+                { key: "en", header: b("cfg.type_en"), render: (r) => (
+                  <>
+                    <input type="hidden" name="key" value={r.tp?.key ?? ""} />
+                    <input className="ctl" name="en" maxLength={60} defaultValue={r.tp?.label.en ?? ""} placeholder={r.tp ? undefined : b("cfg.type_new")} aria-label={b("cfg.type_en")} style={{ width: "100%" }} />
+                  </>
+                ) },
+                { key: "fr", header: b("cfg.type_fr"), render: (r) => <input className="ctl" name="fr" maxLength={60} defaultValue={r.tp?.label.fr ?? ""} placeholder={r.tp ? undefined : b("cfg.type_new")} aria-label={b("cfg.type_fr")} style={{ width: "100%" }} /> },
+                { key: "on", header: b("cfg.type_active"), render: (r) => (
+                  <label className="check-row"><input type="checkbox" name={`active_${r.i}`} value="yes" defaultChecked={r.tp ? r.tp.active : true} /><span className="sr-only">{b("cfg.type_active")}</span></label>
+                ) },
+              ]}
+            />
+          </div>
+          <div className="fsec-pad"><p className="muted small" style={{ margin: 0 }}>{b("cfg.roles_note")}</p>
+          <FormFooter><SubmitButton icon="check" pending={f("saving")}>{b("cfg.types_save")}</SubmitButton></FormFooter></div>
         </form>
       </Section>
     </section>

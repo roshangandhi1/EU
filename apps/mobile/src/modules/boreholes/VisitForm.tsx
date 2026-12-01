@@ -1,4 +1,4 @@
-import { failedResults, visitSchema, type TaskResult } from "@eu/boreholes/mobile";
+import { autoTickets, OP_PUMP, OP_TAPS, visitSchema, type TaskResult } from "@eu/boreholes/mobile";
 import { colors, streamAccent } from "@eu/core/tokens";
 import { useContext, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -6,7 +6,7 @@ import { useDraft, type RecoveredPhoto } from "../../drafts";
 import { saveErrorKey } from "../../errors";
 import { LocaleContext, useT } from "../../i18n";
 import type { Session } from "../../session";
-import { Anchor, Button, DateField, Field, Header, Notice, Page, Section, Segmented, StatusChip, Txt, useDialog, useFormScroll, useLeaveGuard, type Tone } from "../../ui";
+import { Anchor, Button, CheckRow, DateField, useDateLabel, Field, Header, Notice, Page, Section, Segmented, StatusChip, Txt, useDialog, useFormScroll, useLeaveGuard, type Tone } from "../../ui";
 import { GpsStatus } from "../gps";
 import { localToday, useGps, type Fix } from "../location";
 import type { BoreholeRow, Schedule } from "./data";
@@ -33,6 +33,8 @@ interface VisitDraft {
   photos: string[];
   taskPhotos: Record<string, string[]>;
   fix: Fix | null;
+  /** Open tickets fixed during this visit (closed when the visit syncs). */
+  fixed?: string[];
 }
 
 type ErrKey = "date" | "pump" | "taps" | "bucket" | `task:${string}`;
@@ -63,19 +65,21 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [taskPhotos, setTaskPhotos] = useState<Record<string, string[]>>({});
+  const [fixed, setFixed] = useState<string[]>([]);
+  const dateLabel = useDateLabel();
   const gps = useGps();
   const [errors, setErrors] = useState<Partial<Record<ErrKey, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const snapshot: VisitDraft = { visitedOn, kind, marks, readings, taskNotes, pumpDelivers, tankTaps, bucketSec, severity, notes, photos, taskPhotos, fix: gps.fix };
+  const snapshot: VisitDraft = { visitedOn, kind, marks, readings, taskNotes, pumpDelivers, tankTaps, bucketSec, severity, notes, photos, taskPhotos, fix: gps.fix, fixed };
   const dirty = visitedOn !== today || kind !== "routine" || Object.keys(marks).length > 0 || Object.values(readings).some(Boolean) || pumpDelivers !== null || tankTaps !== null
-    || !!bucketSec || !!notes.trim() || photos.length > 0 || Object.values(taskPhotos).some((x) => x.length > 0);
+    || !!bucketSec || !!notes.trim() || photos.length > 0 || Object.values(taskPhotos).some((x) => x.length > 0) || fixed.length > 0;
   const draftKey = `visit:${borehole.siteId}`;
   const draft = useDraft<VisitDraft>(session, draftKey, snapshot, dirty, (d, recovered) => {
     if (d) {
       setVisitedOn(d.visitedOn); setKind(d.kind); setMarks(d.marks); setReadings(d.readings); setTaskNotes(d.taskNotes);
-      setPumpDelivers(d.pumpDelivers); setTankTaps(d.tankTaps); setBucketSec(d.bucketSec); setSeverity(d.severity); setNotes(d.notes);
+      setPumpDelivers(d.pumpDelivers); setTankTaps(d.tankTaps); setBucketSec(d.bucketSec); setSeverity(d.severity); setNotes(d.notes); setFixed((d.fixed ?? []).filter((id) => borehole.tickets.some((x) => x.id === id)));
       if (d.fix) gps.setFix(d.fix);
     }
     attachRecovered(d?.photos ?? [], d?.taskPhotos ?? {}, recovered);
@@ -124,7 +128,14 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
     return { taskKey: key, done: true, pass: m === "ok", note, ...(photo ? { photoFileId: photo } : {}) };
   };
   const results = tasks.map((x) => resultFor(x.key)).filter((r): r is TaskResult => r !== null);
-  const faults = failedResults(tasks, results);
+  const stillOpen = borehole.tickets.filter((x) => !fixed.includes(x.id));
+  const faults = autoTickets({
+    tasks, results, hasTaps: borehole.hasTaps, severity,
+    operational: pumpDelivers === null ? null : { pumpDelivers, flowLpm: lpm, tankFillsTapsOk: borehole.hasTaps ? tankTaps : null },
+    openTaskKeys: stillOpen.map((x) => x.taskKey), taskLabel: (task) => task.label[locale],
+    opText: { pump: t("boreholes.ticket.op_pump"), taps: t("boreholes.ticket.op_taps") },
+  });
+  const hasOpen = (key: string) => stillOpen.some((x) => x.taskKey === key);
 
   const validate = (): Partial<Record<ErrKey, string>> => {
     const e: Partial<Record<ErrKey, string>> = {};
@@ -153,7 +164,7 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
       operational: { pumpDelivers, flowLpm: lpm, tankFillsTapsOk: borehole.hasTaps ? tankTaps : null },
       flowLpm: lpm,
       partsUsed: [],
-      faultsClosed: [],
+      faultsClosed: fixed,
       photos,
       notes: notes.trim() || null,
       gpsLat: gps.fix?.lat ?? null,
@@ -168,14 +179,19 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
     try {
       const visitId = await session.client.create("boreholes.visit", borehole.siteId, parsed.data);
       for (const f of faults) {
-        const task = tasks.find((x) => x.key === f.taskKey)!;
         await session.client.create("boreholes.fault", borehole.siteId, {
+          kind: "fault", source: "visit", typeKey: f.typeKey,
           openedOn: parsed.data.visitedOn,
           openedByVisitId: visitId,
           taskKey: f.taskKey,
-          description: [task.label[locale], f.value !== undefined ? `${f.value}` : null, f.note].filter(Boolean).join(" · "),
-          severity,
+          description: f.description,
+          severity: f.severity,
           photos: [],
+        });
+      }
+      for (const id of fixed) {
+        await session.client.update("boreholes.fault", id, {
+          closedOn: parsed.data.visitedOn, closedByVisitId: visitId, closedOutcome: "done", ...(session.user ? { closedBy: session.user.id } : {}),
         });
       }
       await draft.clear();
@@ -215,12 +231,33 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
         </Section>
       </Anchor>
 
+      {borehole.tickets.length > 0 && (
+        <Section title={t("boreholes.m.tickets")} hint={t("boreholes.m.tickets_hint")} right={<StatusChip label={String(borehole.tickets.length)} tone="warning" />}>
+          {borehole.tickets.map((tk) => (
+            <View key={tk.id} style={[s.task, tk.mine && s.ticketMine]}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                <StatusChip label={t(`boreholes.tk.kind.${tk.kind}`)} tone={tk.kind === "fault" ? "warning" : "info"} />
+                <Txt weight={700} style={{ flex: 1 }}>{tk.description}</Txt>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {tk.severity ? <StatusChip label={t(`boreholes.m.sev.${tk.severity}`)} tone={tk.severity === "no_water" ? "critical" : "muted"} /> : null}
+                {tk.mine ? <StatusChip label={t("boreholes.m.ticket_mine")} tone="good" />
+                  : tk.assigneeName ? <StatusChip label={t("boreholes.m.ticket_to", { name: tk.assigneeName })} tone="muted" /> : null}
+                {tk.dueOn ? <StatusChip label={t(tk.overdue ? "boreholes.m.ticket_overdue" : "boreholes.m.ticket_due", { date: dateLabel(tk.dueOn) })} tone={tk.overdue ? "critical" : "muted"} /> : null}
+              </View>
+              <CheckRow label={t("boreholes.m.ticket_fixed")} checked={fixed.includes(tk.id)} onChange={(v) => setFixed(v ? [...fixed, tk.id] : fixed.filter((x) => x !== tk.id))} />
+            </View>
+          ))}
+        </Section>
+      )}
+
       <Anchor form={form} name="operational">
         <Section title={t("boreholes.m.operational")} hint={t("ux.operationalHint")}>
           <View style={[s.question, !!errors.pump && s.questionErr]}>
             <Txt variant="label">{t("boreholes.op.pump_delivers")}</Txt>
             <Segmented value={pumpDelivers} onChange={(v) => { setPumpDelivers(v); clear("pump"); }} options={yesNo} tones={{ false: "critical" }} />
             {errors.pump ? <Txt variant="small" tone="critical">{errors.pump}</Txt> : null}
+            {pumpDelivers === false && <Notice tone="critical">{t(hasOpen(OP_PUMP) ? "boreholes.m.op_ticket_exists" : "boreholes.m.op_ticket")}</Notice>}
           </View>
           <Field label={t("boreholes.m.bucket_seconds")} value={bucketSec} onChangeText={(v) => { setBucketSec(v); clear("bucket"); }} keyboardType="decimal-pad" suffix="s"
             error={errors.bucket ?? bucketProblem} hint={lpm === null ? t("boreholes.visit.flow_help") : undefined} />
@@ -230,6 +267,7 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
               <Txt variant="label">{t("boreholes.op.tank_taps")}</Txt>
               <Segmented value={tankTaps} onChange={(v) => { setTankTaps(v); clear("taps"); }} options={yesNo} tones={{ false: "critical" }} />
               {errors.taps ? <Txt variant="small" tone="critical">{errors.taps}</Txt> : null}
+              {tankTaps === false && <Notice tone="critical">{t(hasOpen(OP_TAPS) ? "boreholes.m.op_ticket_exists" : "boreholes.m.op_ticket")}</Notice>}
             </View>
           ) : <Txt variant="small" tone="muted">{t("boreholes.detail.no_taps_note")}</Txt>}
         </Section>
@@ -282,7 +320,7 @@ export function VisitForm({ session, borehole, schedule, onDone }: { session: Se
       </Anchor>
 
       {faults.length > 0 && (
-        <Section title={t("boreholes.m.faults_will_open", { n: faults.length })} hint={t("boreholes.m.fault_severity")}>
+        <Section title={t(faults.length === 1 ? "boreholes.m.faults_will_open_one" : "boreholes.m.faults_will_open", { n: faults.length })} hint={t("boreholes.m.fault_severity")}>
           <Segmented<Severity> value={severity} onChange={setSeverity} options={(["no_water", "reduced", "minor"] as const).map((v) => ({ value: v, label: t(`boreholes.m.sev.${v}`) }))} />
         </Section>
       )}
@@ -302,4 +340,5 @@ const s = StyleSheet.create({
   questionErr: { borderLeftWidth: 3, borderLeftColor: colors.statusCritical, paddingLeft: 10 },
   task: { gap: 10, borderWidth: 1, borderColor: "#E4E8E1", borderRadius: 12, padding: 12, backgroundColor: "#FAFBF9" },
   taskDue: { borderColor: colors.statusWarning, borderLeftWidth: 4 },
+  ticketMine: { borderColor: colors.gcGreen, borderLeftWidth: 4 },
 });

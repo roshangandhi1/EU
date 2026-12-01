@@ -7,7 +7,7 @@ import {
   boolean, date, uniqueIndex, doublePrecision, index, integer, jsonb, pgEnum, pgTable, text, uuid,
 } from "drizzle-orm/pg-core";
 import { syncColumns } from "../platform";
-import type { Frequency, ProofSpec, AppliesTo, TaskResult, OperationalCheck, MaintenanceTaskDef } from "../types";
+import type { Frequency, ProofSpec, AppliesTo, TaskResult, OperationalCheck, MaintenanceTaskDef, TicketKind, TicketOutcome, TicketSeverity, TicketSource, TicketTypeDef } from "../types";
 
 export const lifecycle = pgEnum("borehole_lifecycle", [
   "planned", "drilled", "equipped", "commissioned", "handed_over", "operational", "needs_repair", "non_functional",
@@ -108,18 +108,34 @@ export const visits = pgTable("borehole_visits", {
   notes: text("notes"),
 }, (t) => [index("borehole_visits_site_idx").on(t.scopeId, t.visitedOn)]);
 
-/** Faults: opened by a failed check, closed by a repair visit. Later edit wins, history kept. */
+/**
+ * Tickets: faults (opened automatically by a failed check, or by hand) and tasks (added by hand).
+ * Closed by a visit on the phone or on the web. Later edit wins, history kept.
+ */
 export const faults = pgTable("borehole_faults", {
   ...syncColumns(),
+  kind: text("kind").$type<TicketKind>().notNull().default("fault"),
+  source: text("source").$type<TicketSource>().notNull().default("visit"),
+  /** Key in the settings' task type list. */
+  typeKey: text("type_key"),
   openedOn: date("opened_on").notNull(),
   openedByVisitId: uuid("opened_by_visit_id"),
+  /** The check that failed: a checklist task key, or op_pump / op_taps for the operational check. */
   taskKey: text("task_key"),
   description: text("description").notNull(),
-  severity: text("severity").$type<"no_water" | "reduced" | "minor">().notNull(),
+  /** Faults only. */
+  severity: text("severity").$type<TicketSeverity>(),
+  /** A user id. */
+  assigneeId: text("assignee_id"),
+  dueOn: date("due_on"),
   closedOn: date("closed_on"),
   closedByVisitId: uuid("closed_by_visit_id"),
+  closedOutcome: text("closed_outcome").$type<TicketOutcome>(),
+  closedNote: text("closed_note"),
+  /** Who closed it (user id). */
+  closedBy: text("closed_by"),
   photos: jsonb("photos").$type<string[]>().notNull().default([]),
-});
+}, (t) => [index("borehole_faults_site_idx").on(t.scopeId, t.closedOn)]);
 
 /** Module settings. Server-authoritative. Thresholds are settings, not code. */
 export const boreholeSettings = pgTable("borehole_settings", {
@@ -132,4 +148,6 @@ export const boreholeSettings = pgTable("borehole_settings", {
   overdueGraceDays: integer("overdue_grace_days").notNull(),
   /** Which checks count for 1.1.1 (system administrators only). Null = the defaults (DEFAULT_CRITERIA). */
   criteria: jsonb("criteria").$type<{ on?: Partial<Record<string, boolean>>; waterQualityMaxAgeDays?: number | null }>(),
+  /** Task types for tickets and tasks. Null = the defaults (DEFAULT_TICKET_TYPES). */
+  ticketTypes: jsonb("ticket_types").$type<TicketTypeDef[]>(),
 });
