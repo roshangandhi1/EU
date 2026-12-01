@@ -14,6 +14,9 @@ import { randomUUID } from "node:crypto";
 import centroidOf from "@turf/centroid";
 import { boundaryApprovals, forestrySettings, monitoringVisits, plantingEvents, plotBoundaries, plots } from "../db/schema";
 import { defaultSettings } from "../defaults";
+import { speciesName } from "../species";
+import type { PlantingLine } from "../types";
+import { settingsSchema } from "../entities";
 import { boundaryAsAt, evaluatePlot, type IndicatorRules, type PhotoUploads } from "../indicators";
 import { areaHa } from "../geo/area";
 import type { PlotInput } from "../indicators";
@@ -236,9 +239,10 @@ function firstIssue(r: { success: boolean; error?: { issues: { path: PropertyKey
 }
 
 export type StreamSettings = {
+  stream?: ForestryStream;
   densityRulePerHa: number;
   sampleRadiusM: number;
-  samplesPerHa: number;
+  haPerSamplePoint: number;
   minSamplesPerPlot: number;
   maxSamplesPerPlot: number;
   speciesList: { key: string; latin: string; en?: string; fr?: string; native?: boolean }[];
@@ -248,6 +252,32 @@ export type StreamSettings = {
 export async function loadSettings(db: Db, stream: ForestryStream): Promise<StreamSettings> {
   const [row] = await (db as AnyDb).select().from(forestrySettings).where(and(eq(forestrySettings.stream, stream), isNull(forestrySettings.voidedAt)));
   return row ?? (defaultSettings[stream] as unknown as StreamSettings);
+}
+
+/**
+ * Save a stream's settings (species list, sampling): the one place they are edited. Creates the
+ * record the first time from the defaults, otherwise updates only the fields given. Needs
+ * `<stream>.settings.write` (system administrators and programme managers); the entity enforces it.
+ */
+export async function saveStreamSettings(ctx: ServerCtx, stream: ForestryStream, fields: Partial<StreamSettings>): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const [row] = await (ctx.db as AnyDb).select().from(forestrySettings).where(and(eq(forestrySettings.stream, stream), isNull(forestrySettings.voidedAt)));
+  const now = ctx.now?.() ?? new Date();
+  const base = row ? fields : { ...(defaultSettings[stream] as unknown as StreamSettings), ...fields };
+  const check = settingsSchema.omit({ stream: true }).partial().safeParse(base);
+  if (!check.success) return { ok: false, reason: firstIssue(check) ?? "invalid" };
+  const keys = (base.speciesList ?? []).map((x) => x.key);
+  if (new Set(keys).size !== keys.length) return { ok: false, reason: "species_duplicate" };
+  const merged = { ...(row ?? {}), ...base } as StreamSettings;
+  if (merged.minSamplesPerPlot > merged.maxSamplesPerPlot) return { ok: false, reason: "min_above_max" };
+  const res = await handlePush(ctx, {
+    deviceNow: now.toISOString(),
+    mutations: [{
+      mutationId: randomUUID(), entity: `${stream}.settings`, recordId: row?.id ?? randomUUID(), op: row ? "update" : "insert",
+      scopeId: stream, deviceTime: now.toISOString(), fields: row ? base : { stream, ...base },
+    }],
+  });
+  const r = res.results[0]!;
+  return r.status === "applied" || r.status === "duplicate" ? { ok: true } : { ok: false, reason: r.reason ?? r.status };
 }
 
 /** Indicator rules from settings. Miombo: every species counts as native unless marked otherwise. */
@@ -280,7 +310,6 @@ export async function buildPublicLayer(db: Db, stream: ForestryStream, asAt: str
   const { plots: rows, inputs } = await loadStream(db, stream);
   const settings = await loadSettings(db, stream);
   const rules = { ...rulesFrom(stream, settings), photoUploadedAt: await photoUploads(db, inputs) };
-  const latin = new Map(settings.speciesList.map((s) => [s.key, s.latin]));
   const features: import("geojson").Feature[] = [];
   let ha = 0;
   let countedHa = 0;
@@ -301,7 +330,7 @@ export async function buildPublicLayer(db: Db, stream: ForestryStream, asAt: str
       geometry: roundCoords(b.geom as MultiPolygon, 4),
       properties: {
         code: publicPlotLabel(stream, order.get(row.siteId)!), village: row.village, stream, status: row.status,
-        species: row.species.map((k) => latin.get(k) ?? k).join(", "),
+        species: row.species.map((k) => speciesName(settings.speciesList, k, "en")).join(", "),
         areaHa: area, plantedPerHa: Math.round(r.plantedPerHa), counted: r.outcome === "counted",
       },
     });
@@ -315,7 +344,8 @@ export async function buildPublicLayer(db: Db, stream: ForestryStream, asAt: str
 /** A planting logged on the web: the same record (and validation) as the phone's planting form. */
 export interface PlantingInput {
   plantedOn: string;
-  lines: { species: string; count: number }[];
+  /** Bamboo: plants per hectare (`perHa`); miombo: plants counted (`count`). */
+  lines: PlantingLine[];
   isGapFilling: boolean;
   team?: string | null;
   notes?: string | null;

@@ -1,0 +1,1 @@
+ALTER TABLE "forestry_settings" DROP COLUMN "samples_per_ha";

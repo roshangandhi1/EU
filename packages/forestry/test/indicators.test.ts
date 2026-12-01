@@ -45,6 +45,32 @@ describe("2.2.1 bamboo", () => {
     expect(computeIndicator([p], "2026-10-16", "captured", bambooRules).hectaresCounted).toBe(10);
   });
 
+  it("per-hectare planting: total = per ha x area of the boundary in force, density exact on odd areas", () => {
+    const odd = 10 / 3; // 3.333... ha
+    const p = bambooPlot({
+      boundaries: [{ ...stamp("b1", "2026-08-01T10:00:00Z"), areaHa: odd }],
+      plantings: [{ ...stamp("e1", "2026-09-10T10:00:00Z"), plantedOn: "2026-09-10", lines: [{ species: "bambusa_vulgaris", perHa: 250 }, { species: "oxytenanthera_abyssinica", perHa: 150 }], isGapFilling: false, photos: ["f"] }],
+    });
+    const r = computeIndicator([p], "2026-10-16", "captured", bambooRules);
+    expect(r.plots[0]!.plantedPerHa).toBeCloseTo(400, 9);
+    expect(r.plots[0]!.outcome).toBe("counted");
+    // A larger approved boundary later lowers neither the per-ha figure nor the rule result.
+    const bigger = bambooPlot({
+      boundaries: [{ ...stamp("b1", "2026-08-01T10:00:00Z"), areaHa: 10 }, { ...stamp("b2", "2026-11-01T10:00:00Z"), areaHa: 20 }],
+      approvals: [{ ...stamp("a1", "2026-08-01T11:00:00Z"), boundaryId: "b1", effectiveFrom: "2026-08-01" }, { ...stamp("a2", "2026-11-01T11:00:00Z"), boundaryId: "b2", effectiveFrom: "2026-11-01" }],
+      plantings: [{ ...stamp("e1", "2026-09-10T10:00:00Z"), plantedOn: "2026-09-10", lines: [{ species: "bambusa_vulgaris", perHa: 420 }], isGapFilling: false, photos: ["f"] }],
+    });
+    expect(computeIndicator([bigger], "2026-11-30", "captured", bambooRules).hectaresCounted).toBe(20);
+  });
+
+  it("older count lines and per-ha lines add up on the same plot", () => {
+    const p = bambooPlot({ plantings: [
+      { ...stamp("e1", "2026-09-10T10:00:00Z"), plantedOn: "2026-09-10", lines: [{ species: "x", count: 2000 }], isGapFilling: false, photos: ["f"] },
+      { ...stamp("e2", "2026-10-01T10:00:00Z"), plantedOn: "2026-10-01", lines: [{ species: "x", perHa: 200 }], isGapFilling: false, photos: [] },
+    ] });
+    expect(computeIndicator([p], "2026-10-16", "captured", bambooRules).plots[0]!.plantedPerHa).toBeCloseTo(400, 9);
+  });
+
   it("requires photo evidence", () => {
     const p = bambooPlot({ plantings: [{ ...stamp("e1", "2026-09-10T10:00:00Z"), plantedOn: "2026-09-10", lines: [{ species: "x", count: 4200 }], isGapFilling: false, photos: [] }] });
     expect(computeIndicator([p], "2026-10-16", "captured", bambooRules).plots[0]!.outcome).toBe("missing_evidence");
@@ -150,3 +176,24 @@ describe("admitted late records (DATA-5)", () => {
   });
 });
 
+
+import { plantingEventSchema } from "../src/validation";
+import { speciesName, speciesKey } from "../src/species";
+import { defaultSettings } from "../src/defaults";
+describe("planting lines and species names", () => {
+  it("a line has a count or a per-hectare figure, never both or neither", () => {
+    const base = { plantedOn: "2026-11-01", photos: [] };
+    expect(plantingEventSchema.safeParse({ ...base, lines: [{ species: "a", perHa: 400 }] }).success).toBe(true);
+    expect(plantingEventSchema.safeParse({ ...base, lines: [{ species: "a", count: 400 }] }).success).toBe(true);
+    expect(plantingEventSchema.safeParse({ ...base, lines: [{ species: "a", count: 4, perHa: 400 }] }).success).toBe(false);
+    expect(plantingEventSchema.safeParse({ ...base, lines: [{ species: "a" }] }).success).toBe(false);
+  });
+  it("bamboo species read 'Latin (colour)' in both languages, from keys or old Latin values", () => {
+    const list = defaultSettings.bamboo.speciesList;
+    expect(list.map((x) => x.latin)).toEqual(["Bambusa vulgaris", "Oxytenanthera abyssinica"]);
+    expect(speciesName(list, "bambusa_vulgaris", "en")).toBe("Bambusa vulgaris (green)");
+    expect(speciesName(list, "Oxytenanthera abyssinica", "fr")).toBe("Oxytenanthera abyssinica (jaune)");
+    expect(speciesName(list, "unknown", "en")).toBe("unknown");
+    expect(speciesKey("Dendrocalamus  strictus")).toBe("dendrocalamus_strictus");
+  });
+});

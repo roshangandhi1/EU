@@ -19,7 +19,7 @@ export default async function OperationsMapPage({ params }: { params: Promise<{ 
   const me = await currentPrincipal();
   if (!me) redirect(`/${locale}/login`);
   const u = (k: string) => t(locale, `ui.${k}`);
-  const ov = await loadOverview(me);
+  const ov = await loadOverview(me, locale);
   if (!ov.access.opsMap) return <NoAccess locale={locale} />;
   const located = Object.values(ov.map).reduce((n, c) => n + c.features.length, 0);
   return (

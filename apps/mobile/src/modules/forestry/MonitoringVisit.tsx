@@ -1,6 +1,6 @@
 import { colors, streamAccent } from "@eu/core/tokens";
 import {
-  bearingDeg, compass, defaultSettings, distanceM, estimateStocking, monitoringVisitSchema, placeSamplePoints,
+  bearingDeg, compass, defaultSettings, speciesLabel, distanceM, estimateStocking, monitoringVisitSchema, placeSamplePoints,
   type ForestryStream, type SamplePlot,
 } from "@eu/forestry/mobile";
 import { useContext, useEffect, useMemo, useState } from "react";
@@ -108,8 +108,8 @@ export function MonitoringVisit({ session, stream, plot, onDone }: { session: Se
     [plot.geom, seed, settings, settingsReady, draft.ready],
   );
   const i = Math.min(idx, Math.max(0, drawn.length - 1));
-  const plotSpecies = species.filter((o) => plot.species.length === 0 || plot.species.includes(o.key));
-  const label = (o: SpeciesOption) => (locale === "fr" ? o.fr : o.en) ?? o.latin;
+  const plotSpecies = species.filter((o) => plot.species.length === 0 || plot.species.includes(o.key) || plot.species.includes(o.latin));
+  const label = (o: SpeciesOption) => speciesLabel(o, locale);
 
   useEffect(() => {
     void gps.locate();

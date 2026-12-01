@@ -120,6 +120,20 @@
       "when": 1796113490154,
       "tag": "0016_app_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796114436760,
+      "tag": "0017_forestry_sampling_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796114441947,
+      "tag": "0018_forestry_drop_samples_per_ha",
+      "breakpoints": true
     }
   ]
 }

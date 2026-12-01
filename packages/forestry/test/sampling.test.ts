@@ -3,14 +3,25 @@ import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import { estimateStocking, placeSamplePoints, sampleCount } from "../src/sampling";
 import { areaHa } from "../src/geo/area";
 import { square } from "./fixtures";
+import { defaultSettings } from "../src/defaults";
 
-const settings = { samplesPerHa: 1, minSamplesPerPlot: 5, maxSamplesPerPlot: 30, sampleRadiusM: 10 };
+const settings = { haPerSamplePoint: 1, minSamplesPerPlot: 5, maxSamplesPerPlot: 30, sampleRadiusM: 10 };
 
 describe("sampling", () => {
   it("sizes the sample to the plot, within bounds", () => {
     expect(sampleCount(2.3, settings)).toBe(5);
     expect(sampleCount(12.1, settings)).toBe(13);
     expect(sampleCount(400, settings)).toBe(30);
+  });
+
+  it("bamboo: 1 point per 4 ha, at least 3, rounded up (1 Dec 2026)", () => {
+    const b = defaultSettings.bamboo;
+    expect(sampleCount(2, b)).toBe(3);
+    expect(sampleCount(12, b)).toBe(3);
+    expect(sampleCount(12.0000001, b)).toBe(3); // polygon rounding never adds a point
+    expect(sampleCount(12.1, b)).toBe(4);
+    expect(sampleCount(16, b)).toBe(4);
+    expect(sampleCount(39.28, b)).toBe(10);
   });
 
   it("places reproducible points inside the plot", () => {
@@ -45,7 +56,6 @@ describe("sampling", () => {
 });
 
 import { monitoringVisitSchema } from "../src/validation";
-import { defaultSettings } from "../src/defaults";
 describe("phone visit payload", () => {
   it("drawn points become a valid monitoring visit", () => {
     const geom = { type: "MultiPolygon" as const, coordinates: [[[[25, -8], [25.01, -8], [25.01, -7.99], [25, -7.99], [25, -8]]]] };

@@ -1,6 +1,6 @@
 import { streamAccent } from "@eu/core/tokens";
-import { defaultSettings, plantingEventSchema, type ForestryStream } from "@eu/forestry/mobile";
-import { useContext, useEffect, useState } from "react";
+import { areaHa, defaultSettings, plantingEventSchema, plantingRules, speciesLabel, type ForestryStream } from "@eu/forestry/mobile";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useDraft } from "../../drafts";
 import { saveErrorKey } from "../../errors";
@@ -14,6 +14,7 @@ import { loadSpecies, type PlotLite, type SpeciesOption } from "./data";
 
 interface Line {
   species: string;
+  /** Plants per ha (bamboo) or plants counted (miombo), as typed. */
   count: string;
 }
 
@@ -37,7 +38,17 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
   const form = useFormScroll();
   const { ask, node: dialog } = useDialog();
   const today = localToday();
-  const firstLine = (): Line[] => [{ species: plot.species[0] ?? "", count: "" }];
+  // A plot's species may be stored by key or (older imports) by Latin name; lines use keys.
+  const firstSpecies = () => {
+    const v = plot.species[0] ?? "";
+    return defaultSettings[stream].speciesList.find((o) => o.key === v || o.latin === v)?.key ?? v;
+  };
+  const firstLine = (): Line[] => [{ species: firstSpecies(), count: "" }];
+  // Bamboo: plants per hectare, total from the plot's area, no replacement planting (Roshan, 1 Dec 2026).
+  const rules = plantingRules[stream];
+  const perHa = rules.entry === "per_ha";
+  const ha = useMemo(() => (plot.geom ? areaHa(plot.geom) : 0), [plot.geom]);
+  const fmt = (n: number, d = 0) => n.toLocaleString(locale === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: d });
   const [species, setSpecies] = useState<SpeciesOption[]>([...defaultSettings[stream].speciesList]);
   const [plantedOn, setPlantedOn] = useState(today);
   const [lines, setLines] = useState<Line[]>(firstLine);
@@ -71,7 +82,7 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.ready]);
 
-  const label = (o: SpeciesOption) => (locale === "fr" ? o.fr : o.en) ?? o.latin;
+  const label = (o: SpeciesOption) => speciesLabel(o, locale);
   const setLine = (i: number, patch: Partial<Line>) => {
     setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
     if (lineErrors[i]) setLineErrors({ ...lineErrors, [i]: { ...lineErrors[i], ...(patch.species !== undefined ? { species: undefined } : {}), ...(patch.count !== undefined ? { count: undefined } : {}) } });
@@ -98,8 +109,8 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
     if (Object.keys(errs).length) return form.scrollTo("lines");
     const parsed = plantingEventSchema.safeParse({
       plantedOn: plantedOn.trim(),
-      lines: lines.map((l) => ({ species: l.species, count: count(l) })),
-      isGapFilling: gapFilling,
+      lines: lines.map((l) => (perHa ? { species: l.species, perHa: count(l) } : { species: l.species, count: count(l) })),
+      isGapFilling: rules.replacement && gapFilling,
       team: team.trim() || null,
       notes: notes.trim() || null,
       photos,
@@ -125,13 +136,14 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
   };
 
   const back = useLeaveGuard(dirty, () => void draft.clear().then(() => onDone(false)), ask);
-  const total = lines.reduce((n, l) => n + (Number(l.count) || 0), 0);
+  const entered = lines.reduce((n, l) => n + (count(l) || 0), 0);
+  const total = perHa ? Math.round(entered * ha) : entered;
 
   return (
     <Page
       form={form}
       header={<Header title={t("forestry.planting.new")} subtitle={`${t("forestry.plot")} ${plot.code} · ${plot.village}`} onBack={back} backLabel={t("forestry.m.back")} accent={streamAccent[stream]} />}
-      footer={<Button icon="check" label={total > 0 ? t("ux.savePlanting", { n: total.toLocaleString(locale === "fr" ? "fr-FR" : "en-GB") }) : t("forestry.m.save")} onPress={() => void save()} busy={saving} flex={1} />}
+      footer={<Button icon="check" label={total > 0 ? t("ux.savePlanting", { n: fmt(total) }) : t(perHa ? "forestry.m.save_per_ha" : "forestry.m.save")} onPress={() => void save()} busy={saving} flex={1} />}
     >
       {draft.restoredAt && <Notice tone="info" title={t("ux.draftRestored")}>{t("ux.draftRestoredBody")}</Notice>}
       {error && <Notice tone="critical">{error}</Notice>}
@@ -150,17 +162,21 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
               </View>
               <Chips options={species.map((o) => ({ value: o.key, label: label(o) }))} selected={[line.species]} onToggle={(v) => setLine(i, { species: v })} />
               {lineErrors[i]?.species ? <Txt variant="small" tone="critical">{lineErrors[i]!.species}</Txt> : null}
-              <NumberField label={t("forestry.planting.count")} value={line.count} onChange={(v) => setLine(i, { count: v })} step={10} />
+              <NumberField label={t(perHa ? "forestry.m.per_ha" : "forestry.planting.count")} value={line.count} onChange={(v) => setLine(i, { count: v })} step={10} />
+              {perHa && count(line) > 0 && ha > 0 ? <Txt variant="small" tone="muted">{t("forestry.m.per_ha_total", { n: fmt(Math.round(count(line) * ha)), ha: fmt(ha, 2) })}</Txt> : null}
               {lineErrors[i]?.count ? <Txt variant="small" tone="critical">{lineErrors[i]!.count}</Txt> : null}
             </View>
           ))}
           <Button kind="ghost" icon="plus" label={t("forestry.m.add_species")} onPress={() => setLines([...lines, { species: "", count: "" }])} />
+          {perHa && ha === 0 ? <Txt variant="small" tone="muted">{t("forestry.m.per_ha_no_area")}</Txt> : null}
         </Section>
       </Anchor>
 
-      <Section title={t("forestry.planting.gap_filling")} hint={t("ux.gapHint")}>
-        <Segmented value={gapFilling} onChange={setGapFilling} options={[{ value: false, label: t("forestry.m.no") }, { value: true, label: t("forestry.m.yes") }]} />
-      </Section>
+      {rules.replacement && (
+        <Section title={t("forestry.planting.gap_filling")} hint={t("ux.gapHint")}>
+          <Segmented value={gapFilling} onChange={setGapFilling} options={[{ value: false, label: t("forestry.m.no") }, { value: true, label: t("forestry.m.yes") }]} />
+        </Section>
+      )}
 
       <Section title={t("ux.notesPhotos")}>
         <Field label={`${t("forestry.m.team")} (${t("ux.optional")})`} value={team} onChangeText={setTeam} />
