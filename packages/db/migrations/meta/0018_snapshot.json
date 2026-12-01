@@ -1,5 +1,5 @@
 {
-  "id": "e2164082-8849-4709-93a4-de48f40be067",
+  "id": "5ed766a6-5a7f-447b-9874-1871e276d547",
   "prevId": "aab14946-9711-4b3b-9a8f-d19805a90a12",
   "version": "7",
   "dialect": "postgresql",
@@ -1606,6 +1606,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "ticket_types": {
+          "name": "ticket_types",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2012,6 +2018,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'fault'"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'visit'"
+        },
+        "type_key": {
+          "name": "type_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "opened_on": {
           "name": "opened_on",
           "type": "date",
@@ -2040,7 +2066,19 @@
           "name": "severity",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "assignee_id": {
+          "name": "assignee_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "closed_on": {
           "name": "closed_on",
@@ -2054,6 +2092,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "closed_outcome": {
+          "name": "closed_outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_note": {
+          "name": "closed_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "photos": {
           "name": "photos",
           "type": "jsonb",
@@ -2062,7 +2118,29 @@
           "default": "'[]'::jsonb"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "borehole_faults_site_idx": {
+          "name": "borehole_faults_site_idx",
+          "columns": [
+            {
+              "expression": "scope_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "closed_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2837,13 +2915,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": true
-        },
-        "ha_per_sample_point": {
-          "name": "ha_per_sample_point",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 4
         },
         "min_samples_per_plot": {
           "name": "min_samples_per_plot",

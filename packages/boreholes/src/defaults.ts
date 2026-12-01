@@ -1,4 +1,4 @@
-import type { MaintenanceTaskDef } from "./types";
+import type { MaintenanceTaskDef, TicketTypeDef } from "./types";
 
 /** Starting template from the scope doc. Stream leads edit it on the web; nothing here is hard-coded behaviour. */
 export const defaultTemplate: { templateKey: string; name: { en: string; fr: string }; tasks: MaintenanceTaskDef[] } = {
@@ -30,4 +30,17 @@ export const defaultSettings = {
   overdueGraceDays: 7,
   /** Which checks count for 1.1.1; null = DEFAULT_CRITERIA (see operational.ts). */
   criteria: null as { on?: Partial<Record<string, boolean>>; waterQualityMaxAgeDays?: number | null } | null,
+  /** Task types for tickets; null = DEFAULT_TICKET_TYPES. */
+  ticketTypes: null as TicketTypeDef[] | null,
 };
+
+/** Starting task type list (Claude's proposal, 1 Dec 2026); edited in borehole settings. */
+export const DEFAULT_TICKET_TYPES: TicketTypeDef[] = [
+  { key: "repair", label: { en: "Repair", fr: "Réparation" }, active: true },
+  { key: "routine", label: { en: "Routine maintenance", fr: "Entretien courant" }, active: true },
+  { key: "inspection", label: { en: "Inspection", fr: "Inspection" }, active: true },
+  { key: "water_quality", label: { en: "Water quality test", fr: "Test de qualité de l'eau" }, active: true },
+  { key: "spare_parts", label: { en: "Spare parts", fr: "Pièces de rechange" }, active: true },
+  { key: "community", label: { en: "Community follow-up", fr: "Suivi communautaire" }, active: true },
+  { key: "other", label: { en: "Other", fr: "Autre" }, active: true },
+];

@@ -12,6 +12,9 @@ import { boreholes, boreholeSettings, faults, maintenanceTemplates, populationEs
 import { defaultSettings, defaultTemplate } from "../defaults";
 import { dueList, type DueItem } from "../maintenance";
 import { indicator111, type BoreholeIndicatorRow } from "../operational";
+import { autoTickets } from "../tickets";
+import { en as enStrings } from "../i18n/en";
+import { fr as frStrings } from "../i18n/fr";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyDb = any;
@@ -65,7 +68,10 @@ export interface BoreholeRow {
   lastVisitOn: string | null;
   due: DueItem[];
   worstDue: "ok" | "due_soon" | "due" | "overdue" | "none";
+  /** Open fault tickets (not tasks). */
   openFaults: number;
+  /** Open tasks. */
+  openTasks: number;
   indicator: BoreholeIndicatorRow;
 }
 
@@ -83,7 +89,7 @@ export async function loadBoreholes(
   const [attrs, vs, fs, templates, settings, pops] = await Promise.all([
     d.select().from(boreholes).where(isNull(boreholes.voidedAt)),
     d.select().from(visits),
-    d.select().from(faults).where(and(isNull(faults.voidedAt), isNull(faults.closedOn))),
+    d.select({ scopeId: faults.scopeId, kind: faults.kind }).from(faults).where(and(isNull(faults.voidedAt), isNull(faults.closedOn))),
     loadTemplates(db),
     loadSettings(db),
     d.select({ scopeId: populationEstimates.scopeId, estimatedOn: populationEstimates.estimatedOn }).from(populationEstimates).where(isNull(populationEstimates.voidedAt)),
@@ -111,14 +117,16 @@ export async function loadBoreholes(
     return {
       siteId: b.scopeId, code: b.code, village: b.village, lifecycle: b.lifecycle, lat: b.gpsLat, lng: b.gpsLng, pumpRatingKw: b.pumpRatingKw,
       lastVisitOn: mine.map((v: any) => v.visitedOn).sort().at(-1) ?? null,
-      due, worstDue: worst, openFaults: fs.filter((f: any) => f.scopeId === b.scopeId).length,
+      due, worstDue: worst,
+      openFaults: fs.filter((f: any) => f.scopeId === b.scopeId && f.kind !== "task").length,
+      openTasks: fs.filter((f: any) => f.scopeId === b.scopeId && f.kind === "task").length,
       indicator: ind.rows[i]!,
     };
   });
   return { rows, counted: ind.counted };
 }
 
-const mut = (entity: string, scopeId: string, fields: Record<string, unknown>, now: Date, recordId = randomUUID(), op: "insert" | "update" = "insert") => ({
+const mut = (entity: string, scopeId: string, fields: Record<string, unknown>, now: Date, recordId: string = randomUUID(), op: "insert" | "update" = "insert") => ({
   mutationId: randomUUID(), entity, recordId, op, scopeId, deviceTime: now.toISOString(), fields,
 });
 
@@ -242,11 +250,82 @@ type Done = { ok: true; id: string } | { ok: false; reason: string };
 const outcome = (r: { status: string; reason?: string }, id: string): Done =>
   r.status === "applied" || r.status === "duplicate" ? { ok: true, id } : { ok: false, reason: r.reason ?? r.status };
 
-export async function addFlowTest(ctx: ServerCtx, siteId: string, t: FlowTestInput): Promise<Done> {
+/**
+ * Log a flow test. "No" to the pump or taps question opens a fault ticket, as on the phone, unless
+ * one is already open for that problem. `locale` is the language of the ticket description.
+ */
+export async function addFlowTest(ctx: ServerCtx, siteId: string, t: FlowTestInput, locale: "en" | "fr" = "fr"): Promise<Done> {
   const now = ctx.now?.() ?? new Date();
   const id = randomUUID();
   const res = await handlePush(ctx, { deviceNow: now.toISOString(), mutations: [mut("boreholes.visit", siteId, flowFields(t), now, id)] });
+  const done = outcome(res.results[0]!, id);
+  if (done.ok && res.results[0]!.status === "applied") await openAutoTickets(ctx, siteId, id, t.testedOn, { pumpDelivers: t.pumpDelivers, flowLpm: t.flowLpm, tankFillsTapsOk: t.tankFillsTapsOk }, locale, now);
+  return done;
+}
+
+async function openAutoTickets(ctx: ServerCtx, siteId: string, visitId: string, on: string, operational: { pumpDelivers: boolean; flowLpm: number | null; tankFillsTapsOk: boolean | null }, locale: "en" | "fr", now: Date) {
+  const d = ctx.db as AnyDb;
+  const [attrs] = await d.select({ hasTaps: boreholes.hasTaps }).from(boreholes).where(eq(boreholes.scopeId, siteId));
+  const open = await d.select({ taskKey: faults.taskKey }).from(faults).where(and(eq(faults.scopeId, siteId), isNull(faults.voidedAt), isNull(faults.closedOn)));
+  const s = locale === "en" ? enStrings : frStrings;
+  const tickets = autoTickets({
+    tasks: [], results: [], operational, hasTaps: attrs?.hasTaps !== false, openTaskKeys: open.map((o: any) => o.taskKey),
+    severity: "reduced", taskLabel: (x) => x.label[locale], opText: { pump: s["boreholes.ticket.op_pump"]!, taps: s["boreholes.ticket.op_taps"]! },
+  });
+  if (!tickets.length) return;
+  await handlePush(ctx, { deviceNow: now.toISOString(), mutations: tickets.map((tk) => mut("boreholes.fault", siteId, {
+    kind: "fault", source: "flow_test", typeKey: tk.typeKey, openedOn: on, openedByVisitId: visitId, taskKey: tk.taskKey, description: tk.description, severity: tk.severity, photos: [],
+  }, now)) });
+}
+
+export interface TicketInput {
+  kind: "fault" | "task";
+  typeKey: string | null;
+  description: string;
+  severity: "no_water" | "reduced" | "minor" | null;
+  assigneeId: string | null;
+  dueOn: string | null;
+}
+
+/** Open a fault ticket or add a task by hand (boreholes.ticket.manage, checked by the entity). */
+export async function openTicket(ctx: ServerCtx, siteId: string, input: TicketInput, today: string): Promise<Done> {
+  const now = ctx.now?.() ?? new Date();
+  const id = randomUUID();
+  const res = await handlePush(ctx, { deviceNow: now.toISOString(), mutations: [mut("boreholes.fault", siteId, {
+    kind: input.kind, source: "manual", typeKey: input.typeKey, openedOn: today, description: input.description,
+    severity: input.kind === "fault" ? input.severity : null, assigneeId: input.assigneeId, dueOn: input.dueOn, photos: [],
+  }, now, id)] });
   return outcome(res.results[0]!, id);
+}
+
+async function liveTicket(ctx: ServerCtx, siteId: string, id: string) {
+  const [row] = await (ctx.db as AnyDb).select().from(faults).where(and(eq(faults.id, id), eq(faults.scopeId, siteId), isNull(faults.voidedAt)));
+  return row ?? null;
+}
+
+async function updateTicket(ctx: ServerCtx, siteId: string, id: string, fields: Record<string, unknown>): Promise<Done> {
+  if (!(await liveTicket(ctx, siteId, id))) return { ok: false, reason: "not_found" };
+  const now = ctx.now?.() ?? new Date();
+  const res = await handlePush(ctx, { deviceNow: now.toISOString(), mutations: [mut("boreholes.fault", siteId, fields, now, id, "update")] });
+  return outcome(res.results[0]!, id);
+}
+
+/** Edit a ticket's type, description, severity, assignee or due date. */
+export function editTicket(ctx: ServerCtx, siteId: string, id: string, input: Omit<TicketInput, "kind">, kind: "fault" | "task"): Promise<Done> {
+  return updateTicket(ctx, siteId, id, {
+    typeKey: input.typeKey, description: input.description, assigneeId: input.assigneeId, dueOn: input.dueOn,
+    ...(kind === "fault" ? { severity: input.severity } : {}),
+  });
+}
+
+/** Close a ticket as done or cancelled, with a note. The person and the date are kept. */
+export function closeTicket(ctx: ServerCtx, siteId: string, id: string, outcomeKind: "done" | "cancelled", note: string | null, today: string): Promise<Done> {
+  return updateTicket(ctx, siteId, id, { closedOn: today, closedOutcome: outcomeKind, closedNote: note, closedBy: ctx.user.id });
+}
+
+/** Reopen a closed ticket. */
+export function reopenTicket(ctx: ServerCtx, siteId: string, id: string): Promise<Done> {
+  return updateTicket(ctx, siteId, id, { closedOn: null, closedOutcome: null, closedNote: null, closedBy: null, closedByVisitId: null });
 }
 
 /** Only flow tests (visits without a maintenance checklist) can be edited or deleted on the web. */
@@ -263,7 +342,7 @@ async function flowTestRow(ctx: ServerCtx, siteId: string, id: string) {
 export async function editFlowTest(ctx: ServerCtx, siteId: string, id: string, t: FlowTestInput): Promise<Done> {
   if (!ctx.permissions.can(ctx.user, "boreholes.flowtest.fix", { stream: "boreholes", siteId })) return { ok: false, reason: "forbidden" };
   if (!(await flowTestRow(ctx, siteId, id))) return { ok: false, reason: "not_found" };
-  const added = await addFlowTest(ctx, siteId, t);
+  const added = await addFlowTest(ctx, siteId, t, "fr");
   if (!added.ok) return added;
   const now = ctx.now?.() ?? new Date();
   const res = await handlePush(ctx, { deviceNow: now.toISOString(), mutations: [{ mutationId: randomUUID(), entity: "boreholes.visit", recordId: id, op: "void", scopeId: siteId, voidReason: `Corrected on the web (replaced by ${added.id})`, deviceTime: now.toISOString() }] });

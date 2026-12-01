@@ -22,7 +22,7 @@ export function BoreholesHome({ session, onBack }: { session: Session; onBack: (
     void (async () => {
       const s = await loadSchedule(session.client);
       setSchedule(s);
-      setRows(await loadBoreholes(session.client, s, localToday()));
+      setRows(await loadBoreholes(session.client, s, localToday(), session.user?.id ?? null));
     })();
   }, [session]);
   useEffect(reload, [reload, session.changes]);
@@ -77,7 +77,7 @@ export function BoreholesHome({ session, onBack }: { session: Session; onBack: (
               <ListRow
                 key={r.id}
                 title={r.code}
-                detail={`${r.village} · ${t(`boreholes.lifecycle.${r.lifecycle}`)}`}
+                detail={[r.village, t(`boreholes.lifecycle.${r.lifecycle}`), r.tickets.length ? t(r.tickets.length === 1 ? "boreholes.m.tickets_count_one" : "boreholes.m.tickets_count", { n: r.tickets.length }) : null].filter(Boolean).join(" · ")}
                 leading={<IconBadge icon={r.lifecycle === "needs_repair" || r.lifecycle === "non_functional" ? "wrench" : "drop"} color={r.lifecycle === "needs_repair" || r.lifecycle === "non_functional" ? colors.statusCritical : streamAccent.boreholes} />}
                 status={<StatusChip label={chip} tone={tone} />}
                 onPress={() => setOpen(r)}
