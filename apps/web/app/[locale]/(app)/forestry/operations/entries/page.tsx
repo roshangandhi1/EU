@@ -1,13 +1,13 @@
 /** Forestry operations: the week's work log, with logging, editing and deleting. */
 import Link from "next/link";
-import { addDays, OPS_SECTIONS, weekStartOf } from "@eu/forestry";
+import { addDays, isPlotRecordActivity, OPS_SECTIONS, weekStartOf } from "@eu/forestry";
 import type { EntryRow } from "@eu/forestry/server";
 import { titled } from "@/lib/meta";
 import { todayDrc } from "@/lib/dates";
 import { fmtNum } from "@/lib/format";
 import { Adder, ConfirmButton, Section, Table } from "@/components/ui";
 import { ModalEdit } from "@/components/modal-edit";
-import { activityName, dayLabel, Denied, loadOpsPage, OpsHeader, qty, T, withWeek, type SP } from "../shared";
+import { activityName, dayLabel, Denied, loadOpsPage, OpsHeader, plantingHref, qty, T, withWeek, type SP } from "../shared";
 import { deleteEntryAction } from "../actions";
 import { EntryForm, type FormActivity, type FormEntry } from "./entry-form";
 
@@ -28,7 +28,7 @@ export default async function OpsEntriesPage({ params, searchParams }: { params:
   const today = todayDrc();
   const canEdit = can.write;
 
-  const formActivities: FormActivity[] = data.catalogue.activities.filter((a) => a.active).map((a) => ({
+  const formActivities: FormActivity[] = data.catalogue.activities.filter((a) => a.active && !isPlotRecordActivity(a.key)).map((a) => ({
     key: a.key, name: activityName(a, a.key, locale), section: a.section, sectionName: L(`section.${a.section}`), unit: a.unit, unitName: L(`unit.${a.unit}`),
     location: a.location, plotStream: a.plotStream ?? null, needsSpecies: a.needsSpecies, asksMethod: a.asksMethod,
   }));
@@ -46,7 +46,7 @@ export default async function OpsEntriesPage({ params, searchParams }: { params:
     id: e.id!, workDate: e.workDate, activityKey: e.activityKey, plotSiteId: e.plotSiteId ?? null, locationText: e.locationText ?? null, speciesKey: e.speciesKey ?? null,
     quantity: e.quantity ?? null, workers: e.workers ?? null, mandays: e.mandays ?? null, method: e.method ?? null, note: e.note ?? null, versions: JSON.stringify(e.fieldVersions),
   });
-  const editing = canEdit && sp.edit ? data.entries.find((e) => e.id === sp.edit) : undefined;
+  const editing = canEdit && sp.edit ? data.entries.find((e) => e.id === sp.edit && !plantingHref(e, data.plots, locale)) : undefined;
 
   return (
     <section className="module ops">
@@ -67,14 +67,16 @@ export default async function OpsEntriesPage({ params, searchParams }: { params:
         }>
         <Table flush rows={rows} rowKey={(e) => e.id!} empty={L("entries.empty")} emptyHint={L("entries.empty_hint")} emptyIcon="clipboard" columns={[
           { key: "d", header: L("col.date"), render: (e) => <span className="nowrap">{dayLabel(e.workDate, locale)}</span> },
-          { key: "a", header: L("col.activity"), render: (e) => <><strong>{activityName(acts.get(e.activityKey), e.activityKey, locale)}</strong>{e.note && <div className="muted small">{e.note}</div>}</> },
+          { key: "a", header: L("col.activity"), render: (e) => <><strong>{activityName(acts.get(e.activityKey), e.activityKey, locale)}</strong>{plantingHref(e, data.plots, locale) && <> <span className="pill info">{L("entries.from_plot")}</span></>}{e.note && <div className="muted small">{e.note}</div>}</> },
           { key: "w", header: L("col.where"), render: (e) => (e.plotSiteId ? <span className="pill">{plotCode.get(e.plotSiteId) ?? "?"}</span> : e.locationText ?? "—") },
           { key: "s", header: L("col.species"), render: (e) => (e.speciesKey ? <em>{spp.get(e.speciesKey) ?? e.speciesKey}</em> : acts.get(e.activityKey)?.needsSpecies ? <span className="pill warn">{L("missing")}</span> : "—") },
           { key: "q", header: L("col.quantity"), numeric: true, render: (e) => qty(e.quantity, acts.get(e.activityKey)?.unit ?? "none", locale) },
           { key: "m", header: L("col.mandays"), numeric: true, render: (e) => (e.mandays ?? e.workers) == null ? <span className="pill warn">{L("missing")}</span> : fmtNum(e.mandays ?? e.workers ?? 0, locale, 1) },
           { key: "x", header: L("col.method"), render: (e) => (e.method ? L(`method.${e.method}`) : "—") },
           { key: "b", header: L("col.by"), render: (e) => <span className="muted small nowrap">{p.names.get(e.createdBy) ?? "—"}</span> },
-          ...(canEdit ? [{ key: "act", header: "", shrink: true, render: (e: EntryRow) => (
+          ...(canEdit ? [{ key: "act", header: "", shrink: true, render: (e: EntryRow) => plantingHref(e, data.plots, locale) ? (
+            <Link className="btn sm ghost nowrap" href={plantingHref(e, data.plots, locale)!}>{L("entries.open_plot")}</Link>
+          ) : (
             <span className="row-tools">
               <ModalEdit label={L("entries.edit")} close={L("cancel")}>
                 <EntryForm {...formProps} entry={asForm(e)} />
@@ -93,6 +95,7 @@ export default async function OpsEntriesPage({ params, searchParams }: { params:
             <EntryForm {...formProps} />
           </Adder>
         )}
+        {canEdit && <p className="muted small ops-note">{L("entries.planting_hint")}</p>}
       </Section>
     </section>
   );

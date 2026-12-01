@@ -195,6 +195,7 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
     ];
     const approveFrom = iso(new Date(now.getTime() - 45 * 86_400_000));
     const bambooSites: string[] = [];
+    const miomboSites: string[] = [];
     for (const [i, p] of plots.entries()) {
       const r = await commitImport(ctx, [candidate(i, p.name, p.lng, p.lat, p.ha)], {
         stream: p.stream, village: "Kiabukwa", sourceName: "demo", status: p.count ? "planted" : "pegged", species: [p.species],
@@ -202,7 +203,7 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
       });
       const made = r.created[0];
       if (!made) throw new Error(`demo plot ${r.rejected[0]?.reason}`);
-      if (p.stream === "bamboo") bambooSites.push(made.siteId);
+      if (p.stream === "bamboo") bambooSites.push(made.siteId); else miomboSites.push(made.siteId);
       if (p.count) {
         // A placeholder photo record stands in for the planting photo, so demo hectares count as evidenced.
         const photoId = id();
@@ -235,6 +236,10 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
           workers: e.workers ?? null, mandays: e.mandays == null ? null : Math.max(0.5, Math.round(e.mandays * f * 2) / 2), method: e.method ?? null, note: null,
         })));
       }
+      // A miombo gap planting last Wednesday, logged once on the plot's planting record: it shows in the weekly report too.
+      if (miomboSites[0]) await push([ins("miombo.planting", miomboSites[0], {
+        plantedOn: addDays(monday, 2), lines: [{ species: "Brachystegia spiciformis", count: 180 }], isGapFilling: true, workers: 6, mandays: 3, photos: [], notes: "Demo gap planting",
+      })]);
       await softPush(SAMPLE_HSE.map((h) => ins("forestry.ops_hse", "forestry", {
         occurredOn: addDays(monday, h.day), kind: h.kind, item: h.item, quantity: h.quantity ?? null, unit: h.unit ?? null, status: h.status,
         details: h.details ?? null, locationText: h.locationText ?? null,

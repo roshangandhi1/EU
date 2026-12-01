@@ -1,4 +1,4 @@
-import { addDays, weekStartOf, type OpsActivity, type OpsSpecies } from "@eu/forestry/mobile";
+import { addDays, plantingIdOf, weekStartOf, type OpsActivity, type OpsSpecies } from "@eu/forestry/mobile";
 import { colors } from "@eu/core/tokens";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -88,7 +88,8 @@ export function OpsHome({ session, onBack }: { session: Session; onBack: () => v
           <GroupLabel>{t(`forestry.ops.section.${sec}`)}</GroupLabel>
           <ListGroup>
             {todays.filter((e) => (acts.get(e.activityKey)?.section ?? "general") === sec).map((e) => (
-              <ListRow key={e.id} title={name(e.activityKey)} detail={detail(e)} chevron onPress={() => setMode({ kind: "work", entry: e })}
+              <ListRow key={e.id} title={name(e.activityKey)} detail={plantingIdOf(e.id) ? `${detail(e)} · ${t("forestry.ops.entries.from_plot")}` : detail(e)}
+                chevron={!plantingIdOf(e.id)} onPress={plantingIdOf(e.id) ? undefined : () => setMode({ kind: "work", entry: e })}
                 status={(acts.get(e.activityKey)?.needsSpecies && !e.speciesKey) || (e.workers == null && e.mandays == null) ? <StatusChip label={t("forestry.ops.missing")} tone="warning" /> : undefined} />
             ))}
           </ListGroup>

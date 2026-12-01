@@ -92,6 +92,9 @@ function demoStore(): Map<string, Row[]> {
     if (count) put(`${stream}.planting`, scope, { plantedOn: daysAgo(30), lines: [stream === "bamboo" ? { species, perHa: count } : { species, count }], isGapFilling: false, photos: [] });
   }
 
+  // A gap planting today on M01, recorded on the plot: the forestry log counts it without a second entry.
+  put("miombo.planting", "plot-DEMO-M01", { plantedOn: iso(now), lines: [{ species: "pterocarpus_angolensis", count: 180 }], isGapFilling: true, workers: 6, mandays: 3, photos: [] });
+
   // Forestry operations: last week's real log, and this week's first days of it so far.
   const today = iso(now);
   const plotFor: Record<string, string> = { A001: "plot-DEMO-B01", A002: "plot-DEMO-B02", A003: "plot-DEMO-B03", A004: "plot-DEMO-B01" };
