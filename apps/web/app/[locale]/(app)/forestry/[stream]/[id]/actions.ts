@@ -125,7 +125,16 @@ async function plantingInput(fd: FormData, stream: ForestryStream): Promise<Plan
     const plotHa = Number(str(fd, "plotAreaHa")) || 0;
     areaPlantedHa = plotHa > 0 && Math.abs(a - plotHa) < 0.005 ? null : Math.round(a * 100) / 100;
   }
-  return { plantedOn: on, lines, isGapFilling: rules.replacement && str(fd, "kind") === "gap", areaPlantedHa, team: team || null, notes: notes || null };
+  // People on the job and person-days, for the weekly forestry report (blank = not recorded / full days).
+  const n = (k: string) => { const v = str(fd, k).replace(/[\s\u202f]/g, "").replace(",", "."); return v ? Number(v) : null; };
+  const workers = n("workers");
+  const mandays = n("mandays");
+  if (workers != null && (!Number.isInteger(workers) || workers < 0 || workers > 10_000)) return null;
+  if (mandays != null && (!Number.isFinite(mandays) || mandays < 0 || mandays > 10_000)) return null;
+  return {
+    plantedOn: on, lines, isGapFilling: rules.replacement && str(fd, "kind") === "gap", areaPlantedHa, team: team || null, notes: notes || null,
+    workers, mandays: mandays != null ? Math.round(mandays * 10) / 10 : null,
+  };
 }
 
 export async function addPlantingAction(fd: FormData) {

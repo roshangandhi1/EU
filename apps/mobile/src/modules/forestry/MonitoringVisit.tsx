@@ -14,6 +14,7 @@ import { Icon } from "../../icons";
 import { GpsStatus } from "../gps";
 import { localToday, noFixKey, useGps, type Fix } from "../location";
 import { loadSpecies, type PlotLite, type SpeciesOption } from "./data";
+import { loadCatalogue } from "../ops/data";
 import { PhotoStrip } from "../photos";
 
 type Threat = "fire" | "charcoal" | "grazing" | "encroachment" | "pests" | "disease" | "livestock" | "flooding" | "other";
@@ -73,6 +74,8 @@ export function MonitoringVisit({ session, stream, plot, onDone }: { session: Se
   const fix = gps.fix;
   const [threats, setThreats] = useState<Threat[]>([]);
   const [weeding, setWeeding] = useState<Weeding | null>(null);
+  // Last weeding on this plot from the forestry work log, so the officer confirms it rather than re-enters it.
+  const [lastWeeded, setLastWeeded] = useState<string | null>(null);
   const [height, setHeight] = useState("");
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -91,6 +94,18 @@ export function MonitoringVisit({ session, stream, plot, onDone }: { session: Se
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, stream]);
+
+  useEffect(() => {
+    void (async () => {
+      const [{ activities }, rows] = await Promise.all([loadCatalogue(session.client), session.client.list("forestry.ops_entry")]);
+      const keys = new Set(activities.filter((a) => a.isWeeding).map((a) => a.key));
+      const dates = rows.filter((r) => !r.voidedAt && r.plotSiteId === plot.scopeId && keys.has(String(r.activityKey))).map((r) => String(r.workDate)).sort();
+      setLastWeeded(dates.length ? dates[dates.length - 1]! : null);
+    })();
+  }, [session, plot.scopeId]);
+  const weededDaysAgo = lastWeeded && lastWeeded <= visitedOn ? Math.round((Date.parse(`${visitedOn}T00:00:00Z`) - Date.parse(`${lastWeeded}T00:00:00Z`)) / 86_400_000) : null;
+  // Weeded within 30 days of the visit: answer "done" unless the officer picks otherwise.
+  const shownWeeding: Weeding | null = weeding ?? (weededDaysAgo != null && weededDaysAgo <= 30 ? "done" : null);
 
   const dirty = Object.values(points).some(isCounted) || visitedOn !== today || threats.length > 0 || !!weeding || !!height || !!notes.trim() || photos.length > 0;
   const draftKey = `monitoring:${stream}:${plot.scopeId}`;
@@ -176,7 +191,7 @@ export function MonitoringVisit({ session, stream, plot, onDone }: { session: Se
       samples: counted,
       meanHeightCm: height.trim() ? Number(height) : null,
       threats,
-      weeding: weeding ?? null,
+      weeding: shownWeeding ?? null,
       photos: photos.map((fileId) => ({ fileId })),
       notes: notes.trim() || null,
       gpsLat: fix?.lat ?? null,
@@ -343,7 +358,10 @@ export function MonitoringVisit({ session, stream, plot, onDone }: { session: Se
         <Chips<Threat> selected={threats} onToggle={(v) => setThreats(threats.includes(v) ? threats.filter((x) => x !== v) : [...threats, v])} options={THREATS.map((v) => ({ value: v, label: t(`forestry.threat.${v}`) }))} />
       </Section>
       <Section title={t("forestry.m.weeding")}>
-        <Segmented value={weeding} onChange={(v) => setWeeding(weeding === v ? null : v)} options={(["done", "partial", "needed"] as const).map((v) => ({ value: v, label: t(`forestry.m.weed.${v}`) }))} />
+        <Segmented value={shownWeeding} onChange={(v) => setWeeding(weeding === v ? null : v)} options={(["done", "partial", "needed"] as const).map((v) => ({ value: v, label: t(`forestry.m.weed.${v}`) }))} />
+        {weededDaysAgo != null && weededDaysAgo <= 60 ? (
+          <Txt variant="small" tone="muted">{t(weededDaysAgo === 0 ? "forestry.m.weeded_log_same" : "forestry.m.weeded_log", { date: new Date(`${lastWeeded}T00:00:00Z`).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), n: weededDaysAgo })}</Txt>
+        ) : null}
       </Section>
       <Section title={t("ux.notesPhotos")}>
         <NumberField label={`${t("forestry.m.mean_height")} (${t("ux.optional")})`} value={height} onChange={setHeight} step={5} suffix="cm" />

@@ -37,9 +37,11 @@ const list: A[] = [
   { key: "bamboo_marking", nameEn: "Marking & pegging", nameFr: "Marquage et piquetage", section: "bamboo", unit: "ha", location: "plot", plotStream: "bamboo", weeklyTarget: 12, targetBasis: "2 ha/day × 6 days", mdPerHaTarget: 6 },
   { key: "bamboo_ring_weeding", nameEn: "Ring weeding", nameFr: "Désherbage en cercle", section: "bamboo", unit: "ha", location: "plot", plotStream: "bamboo", weeklyTarget: 10, mdPerHaTarget: 6, asksMethod: true, isWeeding: true },
   { key: "bamboo_slashing", nameEn: "Slashing", nameFr: "Fauchage", section: "bamboo", unit: "ha", location: "plot", plotStream: "bamboo", asksMethod: true },
+  { key: "bamboo_planting", nameEn: "Planting", nameFr: "Plantation", section: "bamboo", unit: "ha", location: "plot", plotStream: "bamboo" },
   { key: "bamboo_other", nameEn: "Other bamboo work", nameFr: "Autre travail bambou", section: "bamboo", unit: "none", location: "plot", plotStream: "bamboo" },
   // Miombo
   { key: "miombo_fire_trace", nameEn: "Fire trace", nameFr: "Pare-feu", section: "miombo", unit: "m", location: "plot", plotStream: "miombo" },
+  { key: "miombo_planting", nameEn: "Planting", nameFr: "Plantation", section: "miombo", unit: "seedlings", location: "plot", plotStream: "miombo" },
   { key: "miombo_gap_planting", nameEn: "Gap planting", nameFr: "Regarnissage", section: "miombo", unit: "seedlings", location: "plot", plotStream: "miombo" },
   { key: "miombo_weeding", nameEn: "Weeding", nameFr: "Désherbage", section: "miombo", unit: "ha", location: "plot", plotStream: "miombo", isWeeding: true },
   { key: "miombo_other", nameEn: "Other miombo work", nameFr: "Autre travail miombo", section: "miombo", unit: "none", location: "plot", plotStream: "miombo" },

@@ -1,4 +1,4 @@
-import { addDays, buildWeekReport, defaultOpsActivities, defaultOpsSpecies, mergeByKey, type OpsActivity, type OpsEntry, type OpsHse, type OpsSpecies } from "@eu/forestry/mobile";
+import { addDays, areaHa, buildWeekReport, defaultOpsActivities, defaultOpsSpecies, mergeByKey, plantingAsEntry, type OpsActivity, type OpsEntry, type OpsHse, type OpsSpecies, type PlantingLine } from "@eu/forestry/mobile";
 import type { SyncClient } from "@eu/sync/client";
 
 /** Forestry operations records are stream-wide: they all sit under the "forestry" scope. */
@@ -31,10 +31,35 @@ export async function loadPlots(client: SyncClient): Promise<OpsPlot[]> {
   return out.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 }
 
+/** Work-log entries, plus plantings on the plots this phone holds (recorded once, on the plot's planting form). */
 export async function loadEntries(client: SyncClient): Promise<PhoneEntry[]> {
-  return (await client.list("forestry.ops_entry")).filter(live).map((r) => ({
+  const logged = (await client.list("forestry.ops_entry")).filter(live).map((r) => ({
     ...(r as unknown as PhoneEntry), id: String(r.id), quantity: num(r.quantity), mandays: num(r.mandays), workers: num(r.workers),
   }));
+  return [...logged, ...(await loadPlantingEntries(client))];
+}
+
+async function loadPlantingEntries(client: SyncClient): Promise<PhoneEntry[]> {
+  const out: PhoneEntry[] = [];
+  for (const stream of ["bamboo", "miombo"] as const) {
+    const [plots, plantings, bounds] = await Promise.all([client.list(`${stream}.plot`), client.list(`${stream}.planting`), stream === "bamboo" ? client.list("bamboo.boundary") : Promise.resolve([])]);
+    const onPlot = new Set(plots.filter(live).map((p) => String(p.scopeId)));
+    const latest = new Map<string, { at: string; ha: number }>();
+    for (const b of bounds.filter(live)) {
+      const at = String(b.deviceTime ?? ""); const cur = latest.get(String(b.scopeId));
+      if (!cur || at > cur.at) latest.set(String(b.scopeId), { at, ha: areaHa(b.geom as Parameters<typeof areaHa>[0]) });
+    }
+    for (const p of plantings.filter(live)) {
+      const siteId = String(p.scopeId);
+      if (!onPlot.has(siteId)) continue;
+      const e = plantingAsEntry({
+        id: String(p.id), siteId, stream, plantedOn: String(p.plantedOn), lines: (p.lines as PlantingLine[] | undefined) ?? [], isGapFilling: !!p.isGapFilling,
+        areaHa: num(p.areaPlantedHa) ?? latest.get(siteId)?.ha ?? null, workers: num(p.workers), mandays: num(p.mandays), notes: (p.notes as string | null) ?? null,
+      });
+      out.push({ ...e, id: e.id });
+    }
+  }
+  return out;
 }
 
 export async function loadHse(client: SyncClient): Promise<PhoneHse[]> {

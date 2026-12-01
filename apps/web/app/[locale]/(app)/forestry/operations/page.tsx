@@ -5,7 +5,7 @@ import { titled } from "@/lib/meta";
 import { NARRATIVE_KEYS, SPECIES_GROUPS, type ReportRow } from "@eu/forestry";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { Notice, Section, Stat, Stats, Table } from "@/components/ui";
-import { activityName, dayLabel, Denied, loadOpsPage, OpsHeader, pct, qty, T, withWeek, type SP } from "./shared";
+import { activityName, dayLabel, Denied, loadOpsPage, OpsHeader, pct, qty, T, plantingHref, withWeek, type SP } from "./shared";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled((l) => t(l, "forestry.ops.title"));
@@ -58,7 +58,7 @@ export default async function OpsReportPage({ params, searchParams }: { params: 
               {r.gaps.map((g, i) => (
                 <li key={i}>
                   {g.entryId && can.write
-                    ? <Link href={withWeek(`${base}/entries`, week, { edit: g.entryId })}>{L(`gaps.${g.kind}`, { activity: activityName(acts.get(g.activityKey ?? ""), g.activityKey ?? "", locale), date: dayLabel(g.date, locale) })}</Link>
+                    ? <Link href={plantingHref(data.entries.find((e) => e.id === g.entryId) ?? {}, data.plots, locale) ?? withWeek(`${base}/entries`, week, { edit: g.entryId })}>{L(`gaps.${g.kind}`, { activity: activityName(acts.get(g.activityKey ?? ""), g.activityKey ?? "", locale), date: dayLabel(g.date, locale) })}</Link>
                     : L(`gaps.${g.kind}`, { activity: activityName(acts.get(g.activityKey ?? ""), g.activityKey ?? "", locale), date: dayLabel(g.date, locale) })}
                 </li>
               ))}

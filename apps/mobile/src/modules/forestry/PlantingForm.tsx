@@ -28,7 +28,17 @@ interface PlantingDraft {
   fix: Fix | null;
   /** Bamboo: hectares this planting covered, as typed (blank = whole plot). */
   area?: string;
+  /** People on the job and, only for part days, person-days, as typed (weekly forestry report). */
+  workers?: string;
+  mandays?: string;
 }
+
+const num = (v: string): number | null | undefined => {
+  const x = v.replace(/[\s\u202f]/g, "").replace(",", ".");
+  if (!x) return null;
+  const n = Number(x);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
 
 /**
  * Record one planting event on a plot. Saved to the phone's outbox at once (append-only), so it
@@ -61,6 +71,10 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
   const haPlanted = plantedArea(ha, areaTyped > 0 ? areaTyped : null);
   const [gapFilling, setGapFilling] = useState(false);
   const [team, setTeam] = useState("");
+  const [workers, setWorkers] = useState("");
+  const [mandays, setMandays] = useState("");
+  const [partDays, setPartDays] = useState(false);
+  const [labourError, setLabourError] = useState<{ workers?: string; mandays?: string }>({});
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const gps = useGps();
@@ -73,11 +87,12 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
     void loadSpecies(session.client, stream, defaultSettings[stream].speciesList).then(setSpecies);
   }, [session, stream]);
 
-  const dirty = plantedOn !== today || lines.length > 1 || lines.some((l) => l.count !== "") || gapFilling || !!team.trim() || !!notes.trim() || photos.length > 0 || area.trim() !== "";
+  const dirty = plantedOn !== today || lines.length > 1 || lines.some((l) => l.count !== "") || gapFilling || !!team.trim() || !!notes.trim() || photos.length > 0 || area.trim() !== "" || !!workers.trim() || !!mandays.trim();
   const draftKey = `planting:${stream}:${plot.scopeId}`;
-  const draft = useDraft<PlantingDraft>(session, draftKey, { plantedOn, lines, gapFilling, team, notes, photos, fix: gps.fix, area }, dirty, (d, recovered) => {
+  const draft = useDraft<PlantingDraft>(session, draftKey, { plantedOn, lines, gapFilling, team, notes, photos, fix: gps.fix, area, workers, mandays }, dirty, (d, recovered) => {
     if (d) {
       setPlantedOn(d.plantedOn); setLines(d.lines.length ? d.lines : firstLine()); setGapFilling(d.gapFilling); setTeam(d.team); setNotes(d.notes); setArea(d.area ?? "");
+      setWorkers(d.workers ?? ""); setMandays(d.mandays ?? ""); setPartDays(!!d.mandays);
       if (d.fix) gps.setFix(d.fix);
     }
     setPhotos([...(d?.photos ?? []), ...recovered.map((r) => r.fileId)]);
@@ -117,12 +132,21 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
     setDateError(badDate);
     if (badDate) return form.scrollTo("date");
     if (Object.keys(errs).length) return form.scrollTo("lines");
+    const w = num(workers), m = partDays ? num(mandays) : null;
+    const lErr = {
+      ...(w === undefined || (w != null && !Number.isInteger(w)) ? { workers: t("forestry.ops.m.need_number") } : {}),
+      ...(m === undefined ? { mandays: t("forestry.ops.m.need_number") } : {}),
+    };
+    setLabourError(lErr);
+    if (lErr.workers || lErr.mandays) return form.scrollTo("people");
     const parsed = plantingEventSchema.safeParse({
       plantedOn: plantedOn.trim(),
       lines: lines.map((l) => (perHa ? { species: l.species, perHa: count(l) } : { species: l.species, count: count(l) })),
       isGapFilling: rules.replacement && gapFilling,
       areaPlantedHa: perHa && areaTyped > 0 && (ha === 0 || Math.abs(areaTyped - ha) >= 0.005) ? Math.round(areaTyped * 100) / 100 : null,
       team: team.trim() || null,
+      workers: w ?? null,
+      mandays: m != null ? Math.round(m * 10) / 10 : null,
       notes: notes.trim() || null,
       photos,
       gpsLat: gps.fix?.lat ?? null,
@@ -193,6 +217,21 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
           <Segmented value={gapFilling} onChange={setGapFilling} options={[{ value: false, label: t("forestry.m.no") }, { value: true, label: t("forestry.m.yes") }]} />
         </Section>
       )}
+
+      <Anchor form={form} name="people">
+        <Section title={t("forestry.ops.m.workers")} hint={t("forestry.m.people_hint")}>
+          <Field label={`${t("forestry.ops.m.workers")} (${t("ux.optional")})`} value={workers} onChangeText={(v) => { setWorkers(v); setLabourError({}); }} keyboardType="number-pad" error={labourError.workers} />
+          {partDays ? (
+            <>
+              <Field label={t("forestry.ops.m.mandays")} value={mandays} onChangeText={(v) => { setMandays(v); setLabourError({}); }} keyboardType="decimal-pad" error={labourError.mandays} />
+              <Txt variant="small" tone="muted">{t("forestry.ops.m.mandays_hint")}</Txt>
+              <Button kind="ghost" label={t("forestry.ops.m.full_days")} onPress={() => { setPartDays(false); setMandays(""); }} />
+            </>
+          ) : (
+            <Button kind="ghost" icon="plus" label={t("forestry.ops.m.part_days")} onPress={() => setPartDays(true)} />
+          )}
+        </Section>
+      </Anchor>
 
       <Section title={t("ux.notesPhotos")}>
         <Field label={`${t("forestry.m.team")} (${t("ux.optional")})`} value={team} onChangeText={setTeam} />

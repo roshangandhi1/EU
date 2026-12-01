@@ -62,6 +62,9 @@ export const plantingEventSchema = z.object({
   areaPlantedHa: z.number().positive().max(100_000).nullable().optional(),
   spacingM: z.string().max(20).nullable().optional(),
   team: z.string().max(200).nullable().optional(),
+  /** People on the job and person-days, counted in the weekly forestry report. */
+  workers: z.number().int().min(0).max(10_000).nullable().optional(),
+  mandays: z.number().min(0).max(10_000).nullable().optional(),
   photos: z.array(z.string()).default([]),
   notes: z.string().max(4000).nullable().optional(),
   ...gps,

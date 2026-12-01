@@ -1,4 +1,4 @@
-import { opsEntrySchema, type OpsActivity, type OpsSection, type OpsSpecies } from "@eu/forestry/mobile";
+import { isPlotRecordActivity, opsEntrySchema, type OpsActivity, type OpsSection, type OpsSpecies } from "@eu/forestry/mobile";
 import { colors } from "@eu/core/tokens";
 import { useContext, useState } from "react";
 import { View } from "react-native";
@@ -56,7 +56,7 @@ export function WorkForm({ session, activities, species, plots, entry, day, onDo
     return (
       <Page header={<Header title={t(entry ? "forestry.ops.m.edit" : "forestry.ops.m.new")} subtitle={t("forestry.ops.m.choose_activity")} onBack={() => onDone(null)} backLabel={t("forestry.ops.m.back")} accent={ACCENT} />}>
         {SECTIONS.map((sec) => {
-          const list = activities.filter((x) => x.section === sec);
+          const list = activities.filter((x) => x.section === sec && !isPlotRecordActivity(x.key));
           if (!list.length) return null;
           return (
             <View key={sec} style={{ gap: 6 }}>
@@ -70,6 +70,7 @@ export function WorkForm({ session, activities, species, plots, entry, day, onDo
             </View>
           );
         })}
+        <Txt variant="small" tone="muted">{t("forestry.ops.entries.planting_hint")}</Txt>
       </Page>
     );
   }

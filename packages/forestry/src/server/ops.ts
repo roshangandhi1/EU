@@ -6,7 +6,9 @@ import { auditLog, sites, type Db } from "@eu/db";
 import { handlePush } from "@eu/sync/server";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { opsActivities, opsEntries, opsHse, opsSpecies, opsWeeks, plots } from "../db/schema";
+import { opsActivities, opsEntries, opsHse, opsSpecies, opsWeeks, plantingEvents, plotBoundaries, plots } from "../db/schema";
+import { areaHa } from "../geo/area";
+import { plantingAsEntry } from "../ops/planting";
 import { defaultOpsActivities, defaultOpsSpecies } from "../ops/defaults";
 import { addDays, buildWeekReport, mergeByKey, type OpsWeekReport, type OpsWeekSnapshot } from "../ops/report";
 import type { OpsActivity, OpsEntry, OpsHse, OpsSpecies } from "../ops/types";
@@ -68,6 +70,39 @@ const toHse = (r: any): HseRow => ({
   fieldVersions: r.fieldVersions ?? {},
 });
 
+
+/**
+ * Plantings on bamboo and miombo plots, as work entries for the report (logged once, on the plot's
+ * planting record). Bamboo counts hectares: the record's own area, else the plot's latest boundary.
+ */
+export async function loadPlantingEntries(db: Db, from: string | null, to: string): Promise<EntryRow[]> {
+  const d = db as AnyDb;
+  const rows = await d.select({ p: plantingEvents, stream: plots.stream }).from(plantingEvents)
+    .innerJoin(plots, and(eq(plots.scopeId, plantingEvents.scopeId), isNull(plots.voidedAt)))
+    .where(and(isNull(plantingEvents.voidedAt), lte(plantingEvents.plantedOn, to), ...(from ? [gte(plantingEvents.plantedOn, from)] : [])))
+    .orderBy(asc(plantingEvents.plantedOn), asc(plantingEvents.serverTime));
+  if (rows.length === 0) return [];
+  const needArea: string[] = [...new Set<string>(rows.filter((r: any) => r.stream === "bamboo" && r.p.areaPlantedHa == null).map((r: any) => r.p.scopeId as string))];
+  const plotHa = new Map<string, number>();
+  if (needArea.length) {
+    const bounds = await d.select({ scopeId: plotBoundaries.scopeId, geom: plotBoundaries.geom }).from(plotBoundaries)
+      .where(and(isNull(plotBoundaries.voidedAt), inArray(plotBoundaries.scopeId, needArea))).orderBy(asc(plotBoundaries.serverTime));
+    for (const b of bounds) plotHa.set(b.scopeId, areaHa(b.geom)); // latest boundary wins
+  }
+  return rows.map(({ p, stream }: any): EntryRow => ({
+    ...plantingAsEntry({
+      id: p.id, siteId: p.scopeId, stream, plantedOn: String(p.plantedOn).slice(0, 10), lines: p.lines, isGapFilling: p.isGapFilling,
+      areaHa: p.areaPlantedHa != null ? Number(p.areaPlantedHa) : (plotHa.get(p.scopeId) ?? null),
+      workers: p.workers ?? null, mandays: num(p.mandays), notes: p.notes ?? null,
+    }),
+    createdBy: p.createdBy, deviceId: p.deviceId, fieldVersions: {},
+  }));
+}
+
+/** Work-log entries and plot plantings together, in date order. */
+const withPlantings = (entries: EntryRow[], plantings: EntryRow[]) =>
+  plantings.length ? [...entries, ...plantings].sort((a, b) => (a.workDate < b.workDate ? -1 : a.workDate > b.workDate ? 1 : 0)) : entries;
+
 export interface OpsWeekState {
   weekStart: string;
   status: "draft" | "submitted" | "signed_off";
@@ -101,14 +136,15 @@ export async function loadWeekState(db: Db, weekStart: string): Promise<OpsWeekS
 export async function loadOpsWeek(db: Db, weekStart: string): Promise<OpsWeekData> {
   const d = db as AnyDb;
   const weekEnd = addDays(weekStart, 6);
-  const [catalogue, plotList, entryRows, hseRows, week] = await Promise.all([
+  const [catalogue, plotList, entryRows, hseRows, week, plantings] = await Promise.all([
     loadOpsCatalogue(db),
     loadOpsPlots(db),
     d.select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), lte(opsEntries.workDate, weekEnd))).orderBy(asc(opsEntries.workDate), asc(opsEntries.serverTime)),
     d.select().from(opsHse).where(and(isNull(opsHse.voidedAt), lte(opsHse.occurredOn, weekEnd))).orderBy(asc(opsHse.occurredOn)),
     loadWeekState(db, weekStart),
+    loadPlantingEntries(db, null, weekEnd),
   ]);
-  const all: EntryRow[] = entryRows.map(toEntry);
+  const all: EntryRow[] = withPlantings(entryRows.map(toEntry), plantings);
   const hseAll: HseRow[] = hseRows.map(toHse);
   const report = buildWeekReport({
     weekStart, activities: catalogue.activities, species: catalogue.species, entries: all, hse: hseAll,
@@ -138,8 +174,11 @@ export function sameFigures(a: OpsWeekReport, b: OpsWeekReport): boolean {
 export async function latestWeekWithWork(db: Db, thisMonday: string): Promise<string> {
   const [r] = await (db as AnyDb).select({ d: sql<string | null>`max(${opsEntries.workDate})` }).from(opsEntries)
     .where(and(isNull(opsEntries.voidedAt), lte(opsEntries.workDate, addDays(thisMonday, 6))));
-  if (!r?.d) return thisMonday;
-  const last = String(r.d).slice(0, 10);
+  const [pl] = await (db as AnyDb).select({ d: sql<string | null>`max(${plantingEvents.plantedOn})` }).from(plantingEvents)
+    .where(and(isNull(plantingEvents.voidedAt), lte(plantingEvents.plantedOn, addDays(thisMonday, 6))));
+  const dates = [r?.d, pl?.d].filter(Boolean).map((x) => String(x).slice(0, 10)).sort();
+  if (dates.length === 0) return thisMonday;
+  const last = dates[dates.length - 1]!;
   const dow = new Date(`${last}T00:00:00Z`).getUTCDay();
   return addDays(last, -((dow + 6) % 7));
 }
@@ -147,13 +186,14 @@ export async function latestWeekWithWork(db: Db, thisMonday: string): Promise<st
 /** Weekly series from `fromWeek` to `toWeek`, with each week's status. */
 export async function loadOpsTrends(db: Db, fromWeek: string, toWeek: string): Promise<(TrendWeek & { status: OpsWeekState["status"] })[]> {
   const d = db as AnyDb;
-  const [catalogue, rows, weeks] = await Promise.all([
+  const [catalogue, rows, weeks, plantings] = await Promise.all([
     loadOpsCatalogue(db),
     d.select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), gte(opsEntries.workDate, fromWeek), lte(opsEntries.workDate, addDays(toWeek, 6)))),
     d.select({ weekStart: opsWeeks.weekStart, status: opsWeeks.status }).from(opsWeeks).where(and(gte(opsWeeks.weekStart, fromWeek), lte(opsWeeks.weekStart, toWeek))),
+    loadPlantingEntries(db, fromWeek, addDays(toWeek, 6)),
   ]);
   const status = new Map<string, OpsWeekState["status"]>(weeks.map((w: any) => [String(w.weekStart).slice(0, 10), w.status]));
-  return buildTrends({ activities: catalogue.activities, entries: rows.map(toEntry), fromWeek, toWeek }).map((t) => ({ ...t, status: status.get(t.weekStart) ?? "draft" }));
+  return buildTrends({ activities: catalogue.activities, entries: withPlantings(rows.map(toEntry), plantings), fromWeek, toWeek }).map((t) => ({ ...t, status: status.get(t.weekStart) ?? "draft" }));
 }
 
 /** Last weeding for each given plot, as of `today`. */
@@ -189,7 +229,7 @@ export async function latestSignedOffWeek(db: Db): Promise<OpsWeekState | null> 
 export async function loadOpsEntriesBetween(db: Db, from: string, to: string): Promise<EntryRow[]> {
   const rows = await (db as AnyDb).select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), gte(opsEntries.workDate, from), lte(opsEntries.workDate, to)))
     .orderBy(asc(opsEntries.workDate), asc(opsEntries.serverTime));
-  return rows.map(toEntry);
+  return withPlantings(rows.map(toEntry), await loadPlantingEntries(db, from, to));
 }
 
 // ---------------------------------------------------------------------------------------------
