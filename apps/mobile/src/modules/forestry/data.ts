@@ -1,4 +1,4 @@
-import type { ForestryStream } from "@eu/forestry/mobile";
+import { areaHa, plantsOnLine, type ForestryStream, type PlantingLine, type SpeciesOption } from "@eu/forestry/mobile";
 import type { SyncClient } from "@eu/sync/client";
 
 type Geom = { type: "MultiPolygon"; coordinates: number[][][][] };
@@ -31,12 +31,15 @@ export async function loadPlots(client: SyncClient, stream: ForestryStream): Pro
     const cur = latest.get(scope);
     if (!cur || at > cur.at) latest.set(scope, { at, geom: b.geom as Geom });
   }
+  // Bamboo lines are plants per ha: the phone totals them over its latest boundary of the plot.
   const tally = new Map<string, { n: number; total: number }>();
   for (const p of plantings.filter(live)) {
     const scope = String(p.scopeId);
-    const lines = (p.lines as { count: number }[] | undefined) ?? [];
+    const lines = (p.lines as PlantingLine[] | undefined) ?? [];
+    const g = latest.get(scope)?.geom;
+    const ha = g ? areaHa(g) : 0;
     const cur = tally.get(scope) ?? { n: 0, total: 0 };
-    tally.set(scope, { n: cur.n + 1, total: cur.total + lines.reduce((s, l) => s + (l.count ?? 0), 0) });
+    tally.set(scope, { n: cur.n + 1, total: cur.total + lines.reduce((s, l) => s + plantsOnLine(l, ha), 0) });
   }
   return plots
     .filter(live)
@@ -51,18 +54,13 @@ export async function loadPlots(client: SyncClient, stream: ForestryStream): Pro
         species: (p.species as string[] | undefined) ?? [],
         geom: latest.get(scopeId)?.geom ?? null,
         plantings: tally.get(scopeId)?.n ?? 0,
-        planted: tally.get(scopeId)?.total ?? 0,
+        planted: Math.round(tally.get(scopeId)?.total ?? 0),
       };
     })
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 }
 
-export interface SpeciesOption {
-  key: string;
-  latin: string;
-  en?: string;
-  fr?: string;
-}
+export type { SpeciesOption };
 
 /** Species list from the synced stream settings, else the built-in defaults. */
 export async function loadSpecies(client: SyncClient, stream: ForestryStream, fallback: readonly SpeciesOption[]): Promise<SpeciesOption[]> {

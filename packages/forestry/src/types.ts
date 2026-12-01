@@ -1,5 +1,19 @@
 /** Plain record shapes shared by the database schema, the server and the phone (no Drizzle here). */
-export type PlantingLine = { species: string; count: number; batchId?: string; natural?: false };
+/**
+ * One species on a planting record. Bamboo records `perHa` (plants per hectare; the total is
+ * perHa x the plot's area, see plantsOnLine); miombo, and bamboo records made before
+ * 1 Dec 2026, record `count` (plants planted). A line has one or the other.
+ */
+export type PlantingLine = { species: string; count?: number; perHa?: number; batchId?: string; natural?: false };
+
+/**
+ * Plants a line stands for on a plot of `areaHa` hectares. Not rounded, so 400/ha on any area is
+ * exactly 400/ha for the density rule; round only for display.
+ */
+export function plantsOnLine(l: PlantingLine, areaHa: number): number {
+  if (typeof l.perHa === "number") return l.perHa * Math.max(0, areaHa);
+  return l.count ?? 0;
+}
 
 export type SampleCount = {
   species: string;

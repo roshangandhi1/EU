@@ -171,8 +171,8 @@ export const forestrySettings = pgTable("forestry_settings", {
   stream: forestryStream("stream").notNull().unique(),
   densityRulePerHa: integer("density_rule_per_ha").notNull(), // bamboo 400, miombo 300
   sampleRadiusM: doublePrecision("sample_radius_m").notNull(),
-  samplesPerHa: doublePrecision("samples_per_ha").notNull(),
+  haPerSamplePoint: doublePrecision("ha_per_sample_point").notNull().default(4),
   minSamplesPerPlot: integer("min_samples_per_plot").notNull(),
   maxSamplesPerPlot: integer("max_samples_per_plot").notNull(),
-  speciesList: jsonb("species_list").$type<{ key: string; latin: string; en?: string; fr?: string }[]>().notNull(),
+  speciesList: jsonb("species_list").$type<{ key: string; latin: string; en?: string; fr?: string; native?: boolean }[]>().notNull(),
 });

@@ -4,7 +4,7 @@ import type { FeatureCollection } from "geojson";
 import { devices, roleAssignments, sites } from "@eu/db";
 import { loadBoreholes, loadTemplates } from "@eu/boreholes/server";
 import { populationEstimates } from "@eu/boreholes/db/schema";
-import { areaHa, computeIndicator, type ForestryStream } from "@eu/forestry";
+import { areaHa, computeIndicator, plantsOnLine, speciesName, type ForestryStream } from "@eu/forestry";
 import { loadSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
 import { activeOn, classDay, loadSchool } from "@eu/schools";
 import type { Principal } from "./auth";
@@ -36,14 +36,20 @@ export interface MapLayers {
 
 const fc = (features: FeatureCollection["features"]): FeatureCollection => ({ type: "FeatureCollection", features });
 
-async function forestry(stream: ForestryStream, today: string) {
+async function forestry(stream: ForestryStream, today: string, locale: string) {
   const d = db();
   const [{ plots, inputs }, settings] = await Promise.all([loadStream(d, stream), loadSettings(d, stream)]);
   const result = computeIndicator(inputs, today, "captured", { ...rulesFrom(stream, settings), photoUploadedAt: await photoUploads(d, inputs) });
-  const planted = inputs.reduce(
-    (n, p) => n + p.plantings.filter((e) => !e.voidedAt).reduce((m, e) => m + (e.lines as { count: number }[]).reduce((k, l) => k + (l.count || 0), 0), 0),
+  // Bamboo lines are plants per ha: the total uses the boundary in force, else the latest one.
+  const areaOf = (siteId: string) => {
+    const r = result.plots.find((x) => x.siteId === siteId)?.areaHa ?? 0;
+    const g = plots.find((x) => x.siteId === siteId)?.geom;
+    return r || (g ? areaHa(g) : 0);
+  };
+  const planted = Math.round(inputs.reduce(
+    (n, p) => n + p.plantings.filter((e) => !e.voidedAt).reduce((m, e) => m + e.lines.reduce((k, l) => k + plantsOnLine(l, areaOf(p.siteId)), 0), 0),
     0,
-  );
+  ));
   const summary: ForestrySummary = {
     plots: plots.length,
     haMapped: plots.reduce((n, p) => n + (p.geom ? areaHa(p.geom) : 0), 0),
@@ -59,22 +65,22 @@ async function forestry(stream: ForestryStream, today: string) {
           type: "Feature" as const,
           id: p.siteId,
           geometry: p.geom!,
-          properties: { _id: p.siteId, kind: stream, code: p.code, village: p.village, status: p.status, areaHa: areaHa(p.geom!), outcome: r?.outcome ?? "", species: p.species.join(", ") },
+          properties: { _id: p.siteId, kind: stream, code: p.code, village: p.village, status: p.status, areaHa: areaHa(p.geom!), outcome: r?.outcome ?? "", species: p.species.map((k) => speciesName(settings.speciesList, k, locale)).join(", ") },
         };
       }),
   );
   return { summary, layer };
 }
 
-export async function loadOverview(me: Principal): Promise<Overview> {
+export async function loadOverview(me: Principal, locale = "fr"): Promise<Overview> {
   const access = navAccess(me);
   const today = todayDrc();
   const d = db() as AnyDb;
   const empty = fc([]);
 
   const [bamboo, miombo, bh, schoolsPart, setup] = await Promise.all([
-    access.streams.bamboo ? forestry("bamboo", today) : null,
-    access.streams.miombo ? forestry("miombo", today) : null,
+    access.streams.bamboo ? forestry("bamboo", today, locale) : null,
+    access.streams.miombo ? forestry("miombo", today, locale) : null,
     access.streams.boreholes
       ? (async () => {
           const { rows, counted } = await loadBoreholes(db(), today, "captured", today);

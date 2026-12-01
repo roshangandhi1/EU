@@ -895,6 +895,12 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .perm-grid input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gc-green, #1f5c3a); cursor: pointer; }
 .perm-grid tbody tr { cursor: default; }
 
+/* A number input with its unit after it ("400 plants/ha"). */
+.input-unit { display: flex; align-items: center; gap: 8px; }
+.input-unit input { flex: 1; min-width: 0; }
+.input-unit .unit { white-space: nowrap; }
+.species-row + .species-row { border-top: 1px solid var(--line, #E4E8E1); margin-top: 12px; padding-top: 12px; }
+.species-shown { margin: 2px 0 0; }
 /* Admin > Settings: simple on/off settings */
 .setting-toggles { display: flex; flex-direction: column; gap: 12px; }
 .setting-toggle { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; cursor: pointer; }

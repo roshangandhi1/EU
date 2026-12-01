@@ -33,14 +33,22 @@ export function mulberry32(seed: number) {
 }
 
 export interface SamplingSettings {
-  samplesPerHa: number;
+  /** One sample point for every this many hectares, rounded up (bamboo: 4). */
+  haPerSamplePoint: number;
   minSamplesPerPlot: number;
   maxSamplesPerPlot: number;
   sampleRadiusM: number;
 }
 
+/**
+ * Sample points for a plot: area / haPerSamplePoint rounded up, at least the minimum, at most the
+ * maximum. Bamboo (Roshan, 1 Dec 2026): 1 per 4 ha, minimum 3, so 10 ha -> 3, 13 ha -> 4.
+ * Areas a hair over a whole multiple (12.0000001 ha from polygon maths) do not add a point.
+ */
 export function sampleCount(areaHectares: number, s: SamplingSettings): number {
-  return Math.min(s.maxSamplesPerPlot, Math.max(s.minSamplesPerPlot, Math.ceil(areaHectares * s.samplesPerHa)));
+  const raw = areaHectares / s.haPerSamplePoint;
+  const n = Math.ceil(raw - 1e-6);
+  return Math.min(s.maxSamplesPerPlot, Math.max(s.minSamplesPerPlot, n));
 }
 
 /**
