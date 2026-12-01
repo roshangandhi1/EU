@@ -13,10 +13,10 @@ import type { IconName } from "../icons";
 import { Body, BrandBar, Button, Card, EmptyState, EuBand, Header, IconBadge, IconButton, LanguageSwitch, Notice, Page, Screen, StatusChip, Title, Txt, ui, type Tone } from "../ui";
 import { SyncProblems } from "./SyncProblems";
 
-export const MODULE_ICON: Record<ModuleKey, IconName> = { schools: "school", boreholes: "drop", bamboo: "bamboo", miombo: "tree" };
-const WEB_PATH: Record<ModuleKey, string> = { schools: "schools", boreholes: "boreholes", bamboo: "forestry/bamboo", miombo: "forestry/miombo" };
-const COUNT_KEY: Record<ModuleKey, string> = { schools: "app.countSchools", boreholes: "app.countBoreholes", bamboo: "app.countPlots", miombo: "app.countPlots" };
-const EMPTY_KEY: Record<ModuleKey, string> = { schools: "app.emptySchools", boreholes: "app.emptyBoreholes", bamboo: "app.emptyPlots", miombo: "app.emptyPlots" };
+export const MODULE_ICON: Record<ModuleKey, IconName> = { schools: "school", boreholes: "drop", bamboo: "bamboo", miombo: "tree", forestry: "clipboard" };
+const WEB_PATH: Record<ModuleKey, string> = { schools: "schools", boreholes: "boreholes", bamboo: "forestry/bamboo", miombo: "forestry/miombo", forestry: "forestry/operations" };
+const COUNT_KEY: Record<ModuleKey, string> = { schools: "app.countSchools", boreholes: "app.countBoreholes", bamboo: "app.countPlots", miombo: "app.countPlots", forestry: "app.countEntries" };
+const EMPTY_KEY: Record<ModuleKey, string> = { schools: "app.emptySchools", boreholes: "app.emptyBoreholes", bamboo: "app.emptyPlots", miombo: "app.emptyPlots", forestry: "app.emptyPlots" };
 
 /** Home: who is signed in, sync status, and one tile per module the person's roles cover. */
 export function Home({ session }: { session: Session }) {
@@ -89,8 +89,8 @@ export function Home({ session }: { session: Session }) {
                 module={m}
                 label={t(`app.${m}`)}
                 count={counts?.[m] ?? null}
-                detail={counts == null ? "…" : counts[m] === 1 ? t(`${COUNT_KEY[m]}1`) : counts[m] > 1 ? t(COUNT_KEY[m], { count: counts[m] }) : t("app.emptyTile")}
-                onPress={() => ((counts?.[m] ?? 0) > 0 ? setOpen(m) : setEmpty(m))}
+                detail={counts == null ? "…" : counts[m] === 1 ? t(`${COUNT_KEY[m]}1`) : counts[m] > 1 ? t(COUNT_KEY[m], { count: counts[m] }) : m === "forestry" ? t("app.forestryStart") : t("app.emptyTile")}
+                onPress={() => ((counts?.[m] ?? 0) > 0 || m === "forestry" ? setOpen(m) : setEmpty(m))}
               />
             ))}
           </View>

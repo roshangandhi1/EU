@@ -7,6 +7,7 @@
  */
 import type { Locale } from "@eu/core/i18n";
 import { defaultTemplate } from "@eu/boreholes/mobile";
+import { addDays, SAMPLE_HSE, SAMPLE_WEEK, weekStartOf } from "@eu/forestry/mobile";
 import { useFonts } from "expo-font";
 import { useMemo, useReducer, useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -89,6 +90,21 @@ function demoStore(): Map<string, Row[]> {
     put(`${stream}.boundary`, scope, { geom: square(lng, lat, ha) });
     // Bamboo plantings are plants per ha (1 Dec 2026); miombo counts plants.
     if (count) put(`${stream}.planting`, scope, { plantedOn: daysAgo(30), lines: [stream === "bamboo" ? { species, perHa: count } : { species, count }], isGapFilling: false, photos: [] });
+  }
+
+  // Forestry operations: last week's real log, and this week's first days of it so far.
+  const today = iso(now);
+  const plotFor: Record<string, string> = { A001: "plot-DEMO-B01", A002: "plot-DEMO-B02", A003: "plot-DEMO-B03", A004: "plot-DEMO-B01" };
+  for (const monday of [addDays(weekStartOf(today), -7), weekStartOf(today)]) {
+    for (const e of SAMPLE_WEEK) {
+      const workDate = addDays(monday, e.day);
+      if (workDate > today || (e.day < 0 && monday === weekStartOf(today))) continue;
+      put("forestry.ops_entry", "forestry", {
+        workDate, activityKey: e.activityKey, plotSiteId: e.plotCode ? plotFor[e.plotCode] : null, locationText: e.plotCode ? null : e.locationText ?? null,
+        speciesKey: e.speciesKey ?? null, quantity: e.quantity ?? null, workers: e.workers ?? null, mandays: e.mandays ?? null, method: e.method ?? null, note: e.note ?? null, photos: [],
+      });
+    }
+    for (const h of SAMPLE_HSE) if (addDays(monday, h.day) <= today) put("forestry.ops_hse", "forestry", { ...h, occurredOn: addDays(monday, h.day), day: undefined });
   }
 
   const holes = [

@@ -1,8 +1,8 @@
 import { PermissionRegistry, type Role, type RoleAssignment } from "@eu/core";
 import { schoolsActions } from "@eu/schools/mobile";
 
-export type ModuleKey = "schools" | "boreholes" | "bamboo" | "miombo";
-export const MODULES: readonly ModuleKey[] = ["schools", "boreholes", "bamboo", "miombo"];
+export type ModuleKey = "schools" | "boreholes" | "bamboo" | "miombo" | "forestry";
+export const MODULES: readonly ModuleKey[] = ["schools", "boreholes", "bamboo", "miombo", "forestry"];
 
 const EVERY_STREAM: readonly Role[] = ["system_admin", "programme_manager", "viewer"];
 const SCHOOL_ONLY: readonly Role[] = ["headteacher", "school_admin"];
