@@ -49,6 +49,11 @@ async function call<T>(method: "GET" | "POST", path: string, body: unknown, bear
   return data;
 }
 
+/** Settings the sign-in screen needs before anyone signs in (no token). */
+export function publicSettings(): Promise<{ showPassword: { web: boolean; mobile: boolean } }> {
+  return call("GET", "/api/public-settings", undefined);
+}
+
 export interface SignedIn {
   token: string;
   user: { id: string; name: string; email: string; locale: string; assignments?: RoleAssignment[]; mustChangePassword?: boolean };

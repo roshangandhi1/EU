@@ -428,9 +428,12 @@ export function Toast({ message, onHide, tone = "good" }: { message: string | nu
 /** Browser preview only: the focus ring is drawn by the field border, not the browser outline. */
 const noOutline = (Platform.OS === "web" ? { outlineStyle: "none" } : null) as unknown as TextStyle;
 
-export function Field(props: TextInputProps & { label: string; hint?: string; error?: string | null; suffix?: string; icon?: IconName; big?: boolean }) {
-  const { label, hint, error, suffix, icon, big, style, ...rest } = props;
+export function Field(props: TextInputProps & { label: string; hint?: string; error?: string | null; suffix?: string; icon?: IconName; big?: boolean;
+  /** For a password: a Show/Hide button that reveals what was typed. */
+  reveal?: { show: string; hide: string; showA11y: string; hideA11y: string } | null }) {
+  const { label, hint, error, suffix, icon, big, style, reveal, secureTextEntry, ...rest } = props;
   const [focus, setFocus] = useState(false);
+  const [shown, setShown] = useState(false);
   return (
     <View style={s.field}>
       <Txt variant="label">{label}</Txt>
@@ -442,8 +445,15 @@ export function Field(props: TextInputProps & { label: string; hint?: string; er
           onFocus={(e) => { setFocus(true); rest.onFocus?.(e); }}
           onBlur={(e) => { setFocus(false); rest.onBlur?.(e); }}
           {...rest}
+          secureTextEntry={secureTextEntry && !(reveal && shown)}
         />
         {suffix ? <Txt weight={600} tone="muted">{suffix}</Txt> : null}
+        {reveal && secureTextEntry ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={shown ? reveal.hideA11y : reveal.showA11y} accessibilityState={{ checked: shown }}
+            onPress={() => setShown(!shown)} hitSlop={8} style={s.reveal} android_ripple={{ color: colors.border, borderless: true }}>
+            <Txt weight={600} style={{ color: colors.gcGreen }}>{shown ? reveal.hide : reveal.show}</Txt>
+          </Pressable>
+        ) : null}
       </View>
       {error ? <Txt variant="small" tone="critical">{error}</Txt> : hint ? <Txt variant="small" tone="muted">{hint}</Txt> : null}
     </View>
@@ -813,6 +823,7 @@ const s = StyleSheet.create({
   inputBig: { fontSize: 24, fontFamily: FONT.bold, letterSpacing: 1 },
   stepper: { flexDirection: "row", alignItems: "center", minHeight: 56, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, overflow: "hidden" },
   stepBtn: { width: 52, minHeight: 54, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F8F3" },
+  reveal: { minHeight: 44, minWidth: 64, paddingHorizontal: 6, alignItems: "flex-end", justifyContent: "center" },
   stepInput: { flex: 1, minWidth: 0, textAlign: "center", color: colors.text, minHeight: 54, paddingVertical: 0 },
   dateRow: { flexDirection: "row", alignItems: "stretch", minHeight: 60, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, overflow: "hidden" },
   dateMid: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },

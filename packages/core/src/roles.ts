@@ -125,6 +125,15 @@ export const platformActions: ActionMap = {
   "sites.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   /** Deleting a borehole, plot or school (and everything recorded under it): system administrators only. */
   "sites.delete": { stream: "platform", roles: ["system_admin"] },
+  /**
+   * Permanently deleting an archived borehole, plot or school (or removed demo data), per stream so a
+   * stream lead holds it for their own stream only. Default: system administrator, programme manager
+   * and the stream's lead; editable in System administration > Settings.
+   */
+  "schools.archive.purge": { stream: "schools", roles: ["system_admin", "programme_manager", "stream_lead"] },
+  "boreholes.archive.purge": { stream: "boreholes", roles: ["system_admin", "programme_manager", "stream_lead"] },
+  "bamboo.archive.purge": { stream: "bamboo", roles: ["system_admin", "programme_manager", "stream_lead"] },
+  "miombo.archive.purge": { stream: "miombo", roles: ["system_admin", "programme_manager", "stream_lead"] },
   "devices.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   "audit.read": { stream: "platform", roles: ["system_admin", "programme_manager"] },
   "evidence.manage": { stream: "platform", roles: ["system_admin", "programme_manager"] },

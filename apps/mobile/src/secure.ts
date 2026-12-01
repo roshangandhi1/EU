@@ -17,6 +17,7 @@ const K = {
   notice: "eu.notice", // an i18n key to show on the sign-in screen after a restart (session ended)
   mustChangePassword: "eu.mustChangePassword", // "1" while an admin-set password has not been replaced
   clock: "eu.clock", // JSON { serverMs, deviceMs, suspect }: last server time seen, to check the clock offline
+  showPassword: "eu.showPassword", // "0" when the administrator turned off "Show password" for the phone app
 } as const;
 
 const get = (k: string) => SecureStore.getItemAsync(k);
@@ -98,6 +99,12 @@ export const clock = {
   set: (c: ClockState) => set(K.clock, JSON.stringify(c)),
 };
 
+/** The phone's copy of the "Show password on sign-in" setting, so it holds offline. Default on. */
+export const showPassword = {
+  get: async () => (await get(K.showPassword)) !== "0",
+  set: (on: boolean) => set(K.showPassword, on ? "1" : "0"),
+};
+
 export const savedLocale = { get: () => get(K.locale), set: (v: string) => set(K.locale, v) };
 
 /** PIN: salted, stretched SHA-256. Brute force is bounded by the failure limit, not by the hash. */
@@ -143,5 +150,5 @@ export const pin = {
  * so the phone registers again as a new device if it is issued to someone.
  */
 export async function forgetAll(): Promise<void> {
-  await Promise.all(Object.values(K).filter((k) => k !== K.locale).map(del));
+  await Promise.all(Object.values(K).filter((k) => k !== K.locale && k !== K.showPassword).map(del));
 }

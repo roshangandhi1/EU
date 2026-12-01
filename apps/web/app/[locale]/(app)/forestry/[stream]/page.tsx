@@ -20,6 +20,7 @@ import { titled } from "@/lib/meta";
 import { INDICATORS } from "@/lib/indicator-defs";
 import { loadPeriods, milestone, pickPeriods } from "@/lib/periods";
 import { canDeleteSites } from "@/lib/site-delete";
+import { canPurge } from "@/lib/site-purge";
 import { ArchiveNotice, ArchivedList, deleteLabels } from "@/components/archived";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ const TARGETS = { bamboo: def("2.2.1"), miombo: def("2.1.1") };
 
 export default async function ForestryStreamPage({ params, searchParams }: {
   params: Promise<{ locale: string; stream: string }>;
-  searchParams: Promise<{ asAt?: string; mode?: string; deleted?: string; restored?: string; n?: string }>;
+  searchParams: Promise<{ asAt?: string; mode?: string; deleted?: string; restored?: string; purged?: string; n?: string }>;
 }) {
   const { locale, stream } = await params;
   if (!isLocale(locale) || (stream !== "bamboo" && stream !== "miombo")) notFound();
@@ -127,7 +128,7 @@ export default async function ForestryStreamPage({ params, searchParams }: {
           }}
         />
       )}
-      {canDelete && <ArchivedList locale={locale} kind="plot" stream={s} back={`/${locale}/forestry/${s}`} />}
+      <ArchivedList locale={locale} kind="plot" stream={s} back={`/${locale}/forestry/${s}`} restore={canDelete} purge={canPurge(permissions, me.user, s)} />
     </section>
   );
 }
