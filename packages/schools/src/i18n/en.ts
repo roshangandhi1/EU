@@ -264,7 +264,7 @@ export const schools = {
     searchName: "Name and student number", searchClass: "Class", searchPerm: "Permanent number (N° perm.)",
     profile: "Pupil profile", info: "Details", owed: "Fees owed", paidTotal: "Fees paid", attendance: "Attendance", marks: "Marks",
     noMarks: "No marks entered yet.", editDetails: "Edit details", saveDetails: "Save changes", openProfile: "Open profile",
-    rate: "{rate} % present", registers: "{n} registers since enrolment", absentDays: "{n} days absent",
+    rate: "{rate} % present", registers: "{n} registers since enrolment",
     lastPayments: "Last payments", noPayments: "No payment yet.",
     avgToday: "Average attendance", avgDay: "Average attendance on {date}", avgHint: "Present ÷ enrolled, in the {taken} of {total} classes whose roll is done.",
     avgNone: "No roll taken yet for this day.", wholeSchool: "Whole school",

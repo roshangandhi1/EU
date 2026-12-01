@@ -268,7 +268,7 @@ export const schools: Shape<typeof en> = {
     searchName: "Nom et numéro d'élève", searchClass: "Classe", searchPerm: "Numéro permanent (N° perm.)",
     profile: "Fiche de l'élève", info: "Informations", owed: "Frais dus", paidTotal: "Frais payés", attendance: "Présences", marks: "Notes",
     noMarks: "Aucune note saisie.", editDetails: "Modifier", saveDetails: "Enregistrer", openProfile: "Ouvrir la fiche",
-    rate: "{rate} % de présence", registers: "{n} appels depuis l'inscription", absentDays: "{n} jours d'absence",
+    rate: "{rate} % de présence", registers: "{n} appels depuis l'inscription",
     lastPayments: "Derniers paiements", noPayments: "Aucun paiement.",
     avgToday: "Présence moyenne", avgDay: "Présence moyenne le {date}", avgHint: "Présents ÷ inscrits, dans les {taken} classes sur {total} dont l'appel est fait.",
     avgNone: "Aucun appel fait ce jour-là.", wholeSchool: "Toute l'école",

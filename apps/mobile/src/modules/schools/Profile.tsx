@@ -127,7 +127,7 @@ export function Profile({ session, data, studentId, onBack }: { session: Session
           <Card>
             <View style={{ flexDirection: "row", gap: space.md }}>
               <Stat value={rate === null ? "—" : `${rate} %`} label={t("schools.fb.registers", { n: regDays.size })} tone={rate !== null && rate < 80 ? "warning" : undefined} />
-              <Stat value={absentDays.size} label={t("schools.fb.absentDays", { n: absentDays.size })} />
+              <Stat value={absentDays.size} label={t("schools.pupil.absentDays")} />
             </View>
           </Card>
         </Section>
