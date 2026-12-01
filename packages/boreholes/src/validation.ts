@@ -121,13 +121,34 @@ export const populationEstimateSchema = z.object({
   message: "household_count_needs_households_and_size",
 });
 
+export const ticketTypeSchema = z.object({
+  key: z.string().regex(/^[a-z0-9_]{2,40}$/),
+  label: bi,
+  active: z.boolean(),
+});
+
+export const ticketTypesSchema = z.array(ticketTypeSchema).min(1).max(50)
+  .refine((ts) => new Set(ts.map((t) => t.key)).size === ts.length, "duplicate_type_key");
+
+/**
+ * A ticket (fault or task). Old phones send faults without kind/source: they default to an
+ * automatic fault from a visit. A fault needs a severity (checked on the server, see entities.ts).
+ */
 export const faultSchema = z.object({
+  kind: z.enum(["fault", "task"]).default("fault"),
+  source: z.enum(["visit", "flow_test", "manual"]).default("visit"),
+  typeKey: z.string().max(40).nullable().optional(),
   openedOn: isoDate,
   openedByVisitId: uuid.nullable().optional(),
-  taskKey: z.string().nullable().optional(),
-  description: z.string().min(1),
-  severity: z.enum(["no_water", "reduced", "minor"]),
+  taskKey: z.string().max(60).nullable().optional(),
+  description: z.string().trim().min(1).max(2000),
+  severity: z.enum(["no_water", "reduced", "minor"]).nullable().optional(),
+  assigneeId: z.string().max(64).nullable().optional(),
+  dueOn: isoDate.nullable().optional(),
   closedOn: isoDate.nullable().optional(),
   closedByVisitId: uuid.nullable().optional(),
+  closedOutcome: z.enum(["done", "cancelled"]).nullable().optional(),
+  closedNote: z.string().max(2000).nullable().optional(),
+  closedBy: z.string().max(64).nullable().optional(),
   photos: z.array(z.string()).default([]),
 });

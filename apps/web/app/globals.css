@@ -875,6 +875,14 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .del-error { color: var(--critical); font-weight: 600; }
 .del-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .restore-form { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.archive-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 8px; }
+.btn.purge-btn { color: var(--critical); border-color: #f1c0bb; background: #fff; }
+.btn.purge-btn:hover { background: #fbe3e1; }
+.purge-warning { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #7a1d14; font-size: 14px; }
+.purge-warning svg { flex: none; margin-top: 2px; }
+.purge-list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: 10px; }
+.purge-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; }
+.purge-list li + li { border-top: 1px solid var(--border); }
 .archived .grid td:last-child { text-align: right; }
 .row-tools { display: inline-flex; align-items: center; gap: 4px; }
 .edit-dialog { width: min(760px, calc(100vw - 32px)); }
@@ -887,6 +895,12 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .perm-grid input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gc-green, #1f5c3a); cursor: pointer; }
 .perm-grid tbody tr { cursor: default; }
 
+/* Admin > Settings: simple on/off settings */
+.setting-toggles { display: flex; flex-direction: column; gap: 12px; }
+.setting-toggle { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; cursor: pointer; }
+.setting-toggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gc-green, #1b6b36); flex: none; }
+.setting-toggle > span { display: flex; flex-direction: column; gap: 2px; }
+.setting-toggle .small { font-weight: 400; }
 /* Pupil search drop-down */
 .pupil-search { position: relative; flex: 1 1 280px; min-width: 0; max-width: 440px; }
 .pupil-search .search { width: 100%; max-width: none; }

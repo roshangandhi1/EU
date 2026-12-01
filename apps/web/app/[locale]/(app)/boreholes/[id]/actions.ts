@@ -131,11 +131,11 @@ function flowInput(fd: FormData): FlowTestInput | null {
 
 /** Log a water flow test (anyone who can record visits). Stored as a visit, so it syncs and counts like a phone check. */
 export async function addFlowTestAction(fd: FormData) {
-  const { siteId, me, path, back, ctx } = await ctxFor(fd);
+  const { locale, siteId, me, path, back, ctx } = await ctxFor(fd);
   if (!permissions.can(me.user, "boreholes.visit.write", { stream: "boreholes", siteId })) back({ error: "forbidden" }, "#flow");
   const input = flowInput(fd);
   if (!input) back({ error: "flow_invalid" }, "#flow");
-  const r = await addFlowTest(ctx, siteId, input!);
+  const r = await addFlowTest(ctx, siteId, input!, locale);
   revalidatePath(path);
   if (r.ok) back({ ok: "flow_saved" }, "#flow");
   back({ error: r.ok ? "" : r.reason }, "#flow");

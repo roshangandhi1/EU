@@ -16,6 +16,8 @@ import { NoAccess } from "@/components/no-access";
 import { ModalEdit } from "@/components/modal-edit";
 import { Icon } from "@/components/icons";
 import { Adder, Chip, ChoiceGroup, ConfirmButton, Field, Fields, FormFooter, Notice, PageHeader, Section, SubmitButton, Table } from "@/components/ui";
+import { loadTickets, loadTicketTypes, assignableUsers } from "@/lib/borehole-tickets";
+import { TicketButtons, TicketTable, ticketMessages, type TicketUi } from "../tickets-ui";
 import { addFlowTestAction, addPopulationAction, deleteFlowTestAction, editFlowTestAction, updateBoreholeAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -79,11 +81,18 @@ export default async function BoreholePage({ params, searchParams }: {
   if (!d) notFound();
   const sp = await searchParams;
   const { attrs: a, row, extras: x } = d;
+  const canManage = permissions.can(me.user, "boreholes.ticket.manage", { stream: "boreholes", siteId: id });
+  const [tickets, types, people] = await Promise.all([loadTickets({ siteId: id, today }), loadTicketTypes(), canManage ? assignableUsers() : Promise.resolve([])]);
+  const openTickets = tickets.filter((r) => r.status === "open" || r.status === "overdue");
+  const closedTickets = tickets.filter((r) => r.status === "done" || r.status === "cancelled");
+  const tkMsg = ticketMessages(b, sp);
   const canEdit = permissions.can(me.user, "boreholes.write", { stream: "boreholes" });
   const canPop = permissions.can(me.user, "boreholes.population.write", { stream: "boreholes", siteId: id });
   const canFlow = permissions.can(me.user, "boreholes.visit.write", { stream: "boreholes", siteId: id });
   const canFixFlow = permissions.can(me.user, "boreholes.flowtest.fix", { stream: "boreholes", siteId: id });
   const f = (k: string) => t(locale, `ui.form.${k}`);
+  const ui: TicketUi = { locale, b, f, today, types, people, back: `/${locale}/boreholes/${id}`, canManage,
+    canClose: permissions.can(me.user, "boreholes.fault.write", { stream: "boreholes", siteId: id }) };
   const date = (s: string | null | undefined) => fmtDate(s, locale);
   const kw = (n: number) => `${fmtNum(n, locale, 2)} kW`;
   const lastWq = [...(a.waterQuality ?? [])].sort((p, q) => (p.testedOn < q.testedOn ? 1 : -1))[0];
@@ -92,8 +101,8 @@ export default async function BoreholePage({ params, searchParams }: {
     const lbl = d.taskLabels.get(k);
     return lbl ? lbl[locale] || lbl.en || lbl.fr : k;
   };
-  const errText = sp.error ? (sp.error === "flow_invalid" ? b("ft.invalid") : sp.error === "invalid" ? b("detail.invalid") : ["forbidden", "not_found", "coords", "already_exists"].includes(sp.error) ? b(`err.${sp.error}`) : b("err.unknown", { reason: sp.error })) : null;
-  const okText = sp.ok === "flow_saved" ? b("ft.saved") : sp.ok === "flow_updated" ? b("ft.updated") : sp.ok === "flow_deleted" ? b("ft.deleted") : sp.ok === "saved" ? b("detail.saved") : sp.ok === "pop" ? b("detail.pop_saved") : sp.ok === "conflict" ? b("detail.conflict") : null;
+  const errText = tkMsg.error ?? (sp.error ? (sp.error === "flow_invalid" ? b("ft.invalid") : sp.error === "invalid" ? b("detail.invalid") : ["forbidden", "not_found", "coords", "already_exists"].includes(sp.error) ? b(`err.${sp.error}`) : b("err.unknown", { reason: sp.error })) : null);
+  const okText = tkMsg.ok ?? (sp.ok === "flow_saved" ? b("ft.saved") : sp.ok === "flow_updated" ? b("ft.updated") : sp.ok === "flow_deleted" ? b("ft.deleted") : sp.ok === "saved" ? b("detail.saved") : sp.ok === "pop" ? b("detail.pop_saved") : sp.ok === "conflict" ? b("detail.conflict") : null);
   const located = a.gpsLat != null && a.gpsLng != null;
   const overlays = located ? [{
     id: "bh", kind: "circle" as const, defaultColor: "#2B7BB9", labelBy: "code",
@@ -165,20 +174,15 @@ export default async function BoreholePage({ params, searchParams }: {
           )}
         </Section>
 
-        <Section id="faults" icon="alert" title={b("detail.faults")} count={d.openFaults.length} flush className="full">
-          <Table
-            flush
-            rows={d.openFaults}
-            rowKey={(r) => r.id}
-            empty={b("detail.no_faults")}
-            emptyIcon="check"
-            columns={[
-              { key: "desc", header: b("fault.open"), render: (r) => <><strong>{r.description}</strong>{r.taskKey && <div className="muted small">{label(r.taskKey)}</div>}</> },
-              { key: "opened", header: b("detail.visit_date"), render: (r) => date(r.openedOn) },
-              { key: "sev", header: b("detail.severity"), render: (r) => <span className={r.severity === "no_water" ? "pill bad" : r.severity === "reduced" ? "pill warn" : "pill"}>{b(`m.sev.${r.severity}`)}</span> },
-              { key: "photos", header: b("detail.photos"), render: (r) => <Thumbs ids={r.photos} /> },
-            ]}
-          />
+        <Section id="tickets" icon="alert" title={b("tk.title")} description={b("tk.intro")} count={openTickets.length} flush className="full"
+          actions={<TicketButtons ui={ui} siteId={id} />}>
+          <TicketTable ui={ui} rows={openTickets} empty={b("tk.none")} />
+          {closedTickets.length > 0 && (
+            <details className="fsec-pad">
+              <summary className="muted">{b("tk.closed_title")} ({closedTickets.length})</summary>
+              <TicketTable ui={ui} rows={closedTickets} empty={b("tk.closed_none")} />
+            </details>
+          )}
         </Section>
 
         <Section id="flow" icon="drop" title={b("ft.title")} description={b("ft.intro")} count={d.flowTests.length} flush className="full">

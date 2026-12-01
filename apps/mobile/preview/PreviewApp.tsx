@@ -106,6 +106,10 @@ function demoStore(): Map<string, Row[]> {
         results: defaultTemplate.tasks.map((t) => ({ taskKey: t.key, done: true, pass: lifecycle !== "needs_repair", ...(t.proof.kind === "reading" ? { value: 30 } : {}) })),
       });
   });
+  // Open tickets and tasks (web-assigned ones carry the assignee's name, as the server sends them).
+  put("boreholes.fault", "bh-DEMO-BH05", { kind: "fault", source: "visit", typeKey: "repair", openedOn: daysAgo(12), taskKey: "op_pump", description: "La pompe ne débite pas d'eau", severity: "no_water", closedOn: null });
+  put("boreholes.fault", "bh-DEMO-BH05", { kind: "task", source: "manual", typeKey: "spare_parts", openedOn: daysAgo(10), description: "Remplacer le contrôleur de pompe", severity: null, assigneeId: "preview-user", assigneeName: "Roshan", dueOn: daysAgo(-2), closedOn: null });
+  put("boreholes.fault", "bh-DEMO-BH05", { kind: "fault", source: "manual", typeKey: "repair", openedOn: daysAgo(3), description: "Robinet 3 cassé, fuite à la base", severity: "reduced", assigneeId: "u2", assigneeName: "Jean-Paul Mwamba", dueOn: daysAgo(1), closedOn: null });
   return db;
 }
 

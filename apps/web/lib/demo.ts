@@ -43,7 +43,7 @@ export interface DemoStatus {
 }
 
 /** Sites the demo loader created (whether still active or not). */
-async function demoSiteIds(db: Db): Promise<string[]> {
+export async function demoSiteIds(db: Db): Promise<string[]> {
   const d = db as AnyDb;
   const ids = new Set<string>();
   for (const t of [schoolsTables.schoolSchools, plotTable, boreholeTable] as AnyDb[]) {
@@ -249,6 +249,17 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
           operational: { pumpDelivers: ok, flowLpm: ok ? 28 + i * 3 : 0, tankFillsTapsOk: ok },
           flowLpm: ok ? 28 + i * 3 : 0, partsUsed: [], faultsClosed: [], photos: [], notes: ok ? "Demo visit" : "Demo: pump not delivering, controller suspected",
         })]);
+      }
+      // Tickets: the automatic faults a phone opens for the failed visit, and two tasks added by hand.
+      if (h.state === "repair") {
+        await push([
+          ins("boreholes.fault", r.siteId, { kind: "fault", source: "visit", typeKey: "repair", openedOn: daysAgo(12), taskKey: "op_pump", description: "La pompe ne débite pas d'eau", severity: "no_water", photos: [] }),
+          ins("boreholes.fault", r.siteId, { kind: "fault", source: "visit", typeKey: "repair", openedOn: daysAgo(12), taskKey: "leaks_check", description: "Vérifier les fuites · robinet 2 cassé", severity: "reduced", photos: [] }),
+          ins("boreholes.fault", r.siteId, { kind: "task", source: "manual", typeKey: "spare_parts", openedOn: daysAgo(10), description: "Acheter un contrôleur de pompe de rechange (démo)", assigneeId: ctx.user.id, dueOn: daysAgo(3), photos: [] }),
+        ]);
+      }
+      if (h.state === "overdue") {
+        await push([ins("boreholes.fault", r.siteId, { kind: "task", source: "manual", typeKey: "routine", openedOn: daysAgo(2), description: "Visite d'entretien en retard : planifier un technicien (démo)", dueOn: daysAgo(-5), photos: [] })]);
       }
       created.push(`borehole ${h.code}`);
     }

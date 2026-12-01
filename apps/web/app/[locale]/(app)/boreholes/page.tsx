@@ -21,6 +21,7 @@ import { titled } from "@/lib/meta";
 import { INDICATORS } from "@/lib/indicator-defs";
 import { loadPeriods, milestone, pickPeriods } from "@/lib/periods";
 import { canDeleteSites } from "@/lib/site-delete";
+import { canPurge } from "@/lib/site-purge";
 import { ArchiveNotice, ArchivedList, deleteLabels } from "@/components/archived";
 
 const BH = INDICATORS.find((i) => i.code === "1.1.1")!;
@@ -34,7 +35,7 @@ const FAILS = ["commissioned", "pump_delivers", "flow_min", "tank_taps", "water_
 
 export default async function BoreholesPage({ params, searchParams }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ asAt?: string; mode?: string; deleted?: string; restored?: string; n?: string }>;
+  searchParams: Promise<{ asAt?: string; mode?: string; deleted?: string; restored?: string; purged?: string; n?: string }>;
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
@@ -61,6 +62,7 @@ export default async function BoreholesPage({ params, searchParams }: {
         title={t(locale, "boreholes.title")}
         subtitle={t(locale, "ui.home.boreholes.sub")}
         actions={<>
+          <Link className="btn secondary" href={`/${locale}/boreholes/tickets`}><Icon name="alert" size={16} />{t(locale, "boreholes.tk.all_link")}{(() => { const n = rows.reduce((s, r) => s + r.openFaults + r.openTasks, 0); return n > 0 ? <span className="fsec-count">{n}</span> : null; })()}</Link>
           {permissions.can(me.user, "boreholes.settings.write", { stream: "boreholes" }) && <Link className="btn secondary" href={`/${locale}/boreholes/settings`}><Icon name="wrench" size={16} />{t(locale, "boreholes.cfg.link")}</Link>}
           {canTemplates && <Link className="btn secondary" href={`/${locale}/boreholes/templates`}><Icon name="wrench" size={16} />{t(locale, "boreholes.template.edit")}</Link>}
           {pub && <PublishButton layer="boreholes" locale={locale} labels={pub} />}
@@ -105,7 +107,7 @@ export default async function BoreholesPage({ params, searchParams }: {
           }}
         />
       )}
-      {canDelete && <ArchivedList locale={locale} kind="borehole" back={`/${locale}/boreholes`} />}
+      <ArchivedList locale={locale} kind="borehole" back={`/${locale}/boreholes`} restore={canDelete} purge={canPurge(permissions, me.user, "boreholes")} />
       {canWrite && (
         <Section id="new" icon="plus" title={t(locale, "boreholes.new")}>
           <NewBoreholeForm locale={locale} labels={{

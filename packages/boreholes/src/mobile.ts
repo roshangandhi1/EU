@@ -6,5 +6,6 @@ export * from "./types";
 export * from "./validation";
 export * from "./maintenance";
 export * from "./operational";
-export { defaultTemplate, defaultSettings } from "./defaults";
+export * from "./tickets";
+export { defaultTemplate, defaultSettings, DEFAULT_TICKET_TYPES } from "./defaults";
 export { strings as boreholesStrings, registerBoreholesStrings } from "./i18n";
