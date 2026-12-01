@@ -224,6 +224,17 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
         locationText: e.plotCode ? null : e.locationText ?? null, speciesKey: e.speciesKey ?? null, quantity: e.quantity ?? null,
         workers: e.workers ?? null, mandays: e.mandays ?? null, method: e.method ?? null, note: e.note ?? null,
       })));
+      // Five earlier weeks, scaled, so the trends page and the weeding map have some history.
+      const SCALE = [0.85, 0.7, 1.05, 0.6, 0.9];
+      for (const [k, f] of SCALE.entries()) {
+        const mon = addDays(monday, -7 * (k + 1));
+        const r = (n: number | undefined, dp: number) => (n == null ? null : Math.round(n * f * 10 ** dp) / 10 ** dp);
+        await softPush(SAMPLE_WEEK.filter((e) => e.day >= 0).map((e) => ins("forestry.ops_entry", "forestry", {
+          workDate: addDays(mon, e.day), activityKey: e.activityKey, plotSiteId: e.plotCode ? plotFor[e.plotCode] ?? null : null,
+          locationText: e.plotCode ? null : e.locationText ?? null, speciesKey: e.speciesKey ?? null, quantity: r(e.quantity, e.plotCode ? 1 : 0),
+          workers: e.workers ?? null, mandays: e.mandays == null ? null : Math.max(0.5, Math.round(e.mandays * f * 2) / 2), method: e.method ?? null, note: null,
+        })));
+      }
       await softPush(SAMPLE_HSE.map((h) => ins("forestry.ops_hse", "forestry", {
         occurredOn: addDays(monday, h.day), kind: h.kind, item: h.item, quantity: h.quantity ?? null, unit: h.unit ?? null, status: h.status,
         details: h.details ?? null, locationText: h.locationText ?? null,

@@ -3,7 +3,8 @@ import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { notFound, redirect } from "next/navigation";
 import { isLocale, t } from "@eu/core/i18n";
-import type { CountingMode } from "@eu/forestry";
+import { OPS, type CountingMode } from "@eu/forestry";
+import { latestSignedOffWeek } from "@eu/forestry/server";
 import { currentPrincipal } from "@/lib/session";
 import { permissions } from "@/lib/registry";
 import { isIsoDate, todayDrc } from "@/lib/dates";
@@ -37,6 +38,7 @@ export default async function Dashboard({ params, searchParams }: {
   const mode: CountingMode = sp.mode === "evidence" ? "evidence" : "captured";
   const [rows, periods, outcomes] = await Promise.all([loadDashboard(asAt, mode, today), loadPeriods(db()), loadOutcomes(db())]);
   const { last, next } = pickPeriods(periods);
+  const opsWeek = permissions.can(me.user, OPS.read, { stream: "forestry" }) ? { w: await latestSignedOffWeek(db()) } : null;
   const canManage = permissions.can(me.user, "periods.manage", { stream: "platform" });
   const sum = totals(rows);
   const nf = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 2 });
@@ -110,6 +112,8 @@ export default async function Dashboard({ params, searchParams }: {
           </div>
         </>
       )}
+
+      {opsWeek && <ForestryWeekCard locale={locale} w={opsWeek.w} />}
 
       <h2>{t(locale, "dashboard.inApp")}</h2>
       <div className="indicator">
@@ -211,5 +215,32 @@ export default async function Dashboard({ params, searchParams }: {
         </>
       )}
     </section>
+  );
+}
+
+/** The latest signed-off forestry week, from its frozen figures. */
+function ForestryWeekCard({ locale, w }: { locale: "en" | "fr"; w: Awaited<ReturnType<typeof latestSignedOffWeek>> }) {
+  const L = (k: string, v?: Record<string, string | number>) => t(locale, `forestry.ops.${k}`, v);
+  const nf = (n: number, d = 0) => new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: d }).format(n);
+  const r = w?.snapshot;
+  const row = (k: string) => r?.sections.flatMap((x) => x.rows).find((x) => x.key === k)?.actual ?? 0;
+  const href = `/${locale}/forestry/operations${w ? `?week=${w.weekStart}` : ""}`;
+  return (
+    <article className="card ops-card">
+      <header>
+        <h2>{L("card.title")}</h2>
+        {w && <span className="muted small">{L("card.week", { date: fmtDate(w.weekStart, locale) })}{w.signedOffAt ? ` · ${L("signed_off_on", { date: fmtDate(w.signedOffAt, locale) })}` : ""}</span>}
+        <Link className="btn ghost sm" href={href}>{L("card.open")}<Icon name="arrow" size={14} /></Link>
+      </header>
+      {!r ? <p className="muted">{L("card.none")}</p> : (
+        <dl>
+          <div><dt>{L("tile.labour")}</dt><dd className="big">{L("tile.labour_unit", { n: nf(r.labour.total, 1) })}</dd></div>
+          <div><dt>{L("tile.pots")}</dt><dd>{nf(row("pot_filling"))}</dd></div>
+          <div><dt>{L("tile.sown")}</dt><dd>{nf(row("seed_sowing"))}</dd></div>
+          <div><dt>{L("tile.incidents")}</dt><dd>{nf(r.hse.incidents)}</dd></div>
+          <div><dt>{L("tile.open_actions")}</dt><dd>{nf(r.hse.openActions.length)}</dd></div>
+        </dl>
+      )}
+    </article>
   );
 }

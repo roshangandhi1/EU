@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isLocale, t } from "@eu/core/i18n";
-import { areaHa, computeIndicator, fa, miomboRegeneratingHa, UNIT_EUR, type CountingMode, type ForestryStream } from "@eu/forestry";
-import { loadSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
+import { areaHa, computeIndicator, fa, OPS, miomboRegeneratingHa, UNIT_EUR, type CountingMode, type ForestryStream } from "@eu/forestry";
+import { loadPlotWeeding, loadSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
 import { currentPrincipal } from "@/lib/session";
 import { db } from "@/lib/http";
 import { permissions } from "@/lib/registry";
@@ -57,6 +57,10 @@ export default async function ForestryStreamPage({ params, searchParams }: {
   const pub = canPublish(me.user, s) ? await publishLabels(locale, s) : null;
   const canDelete = canDeleteSites(permissions, me.user);
   const canReview = permissions.can(me.user, "evidence.manage", { stream: "platform" });
+  const weeding = permissions.can(me.user, OPS.read, { stream: "forestry" }) && plots.length
+    ? Object.fromEntries(await loadPlotWeeding(db(), plots.map((p) => p.siteId), todayDrc()))
+    : undefined;
+  const ops = (k: string) => t(locale, `forestry.ops.${k}`);
 
   return (
     <section className="module" data-stream={s}>
@@ -109,6 +113,11 @@ export default async function ForestryStreamPage({ params, searchParams }: {
           locale={locale}
           stream={s}
           del={canDelete ? deleteLabels(locale) : undefined}
+          weeding={weeding}
+          weedingLabels={weeding ? {
+            colourBy: ops("map.colour_by"), outcome: ops("map.outcome"), weeding: ops("map.weeding"), lastWeeded: ops("col.last_weeded"),
+            bands: { recent: ops("map.recent"), due: ops("map.due"), overdue: ops("map.overdue"), never: ops("map.never") },
+          } : undefined}
           plots={plots.map((p) => {
             const r = result.plots.find((x) => x.siteId === p.siteId)!;
             const area = p.geom ? areaHa(p.geom) : r.areaHa;
