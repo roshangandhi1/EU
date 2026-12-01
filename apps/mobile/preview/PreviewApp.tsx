@@ -76,8 +76,8 @@ function demoStore(): Map<string, Row[]> {
   pupils.slice(0, 18).forEach((p, i) => put("school.payment", sc, { studentId: p.sid, paidOn: daysAgo(i % 5), amount: i % 3 === 0 ? 7_500 : 15_000, receiptNumber: 1001 + i, feeItemIds: [feeId] }));
 
   const plots = [
-    ["bamboo", "DEMO-B01", 24.775, -8.705, 4, "bambusa_vulgaris", 1700, "planted"],
-    ["bamboo", "DEMO-B02", 24.782, -8.705, 3, "bambusa_vulgaris", 1250, "planted"],
+    ["bamboo", "DEMO-B01", 24.775, -8.705, 4, "bambusa_vulgaris", 425, "planted"],
+    ["bamboo", "DEMO-B02", 24.782, -8.705, 3, "bambusa_vulgaris", 415, "planted"],
     ["bamboo", "DEMO-B03", 24.768, -8.712, 6, "oxytenanthera_abyssinica", 0, "pegged"],
     ["miombo", "DEMO-M01", 24.8, -8.72, 5, "pterocarpus_angolensis", 2500, "planted"],
     ["miombo", "DEMO-M02", 24.808, -8.72, 2, "afzelia_quanzensis", 900, "planted"],
@@ -87,7 +87,8 @@ function demoStore(): Map<string, Row[]> {
     const scope = `plot-${code}`;
     put(`${stream}.plot`, scope, { code, village: "Kiabukwa", status, species: [species], areaHa: ha });
     put(`${stream}.boundary`, scope, { geom: square(lng, lat, ha) });
-    if (count) put(`${stream}.planting`, scope, { plantedOn: daysAgo(30), lines: [{ species, count }], isGapFilling: false, photos: [] });
+    // Bamboo plantings are plants per ha (1 Dec 2026); miombo counts plants.
+    if (count) put(`${stream}.planting`, scope, { plantedOn: daysAgo(30), lines: [stream === "bamboo" ? { species, perHa: count } : { species, count }], isGapFilling: false, photos: [] });
   }
 
   const holes = [

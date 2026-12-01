@@ -185,9 +185,9 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
 
     // Bamboo and miombo: plots near Kiabukwa with a planting each.
     const plots = [
-      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B01${sfx}`, lng: 24.775, lat: -8.705, ha: 4, species: "Bambusa vulgaris", count: 1700, approve: true },
-      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B02${sfx}`, lng: 24.782, lat: -8.705, ha: 3, species: "Bambusa vulgaris", count: 1250, approve: true },
-      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B03${sfx}`, lng: 24.768, lat: -8.712, ha: 6, species: "Oxytenanthera abyssinica", count: 900, approve: false },
+      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B01${sfx}`, lng: 24.775, lat: -8.705, ha: 4, species: "bambusa_vulgaris", count: 1700, perHa: 425, approve: true },
+      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B02${sfx}`, lng: 24.782, lat: -8.705, ha: 3, species: "bambusa_vulgaris", count: 1250, perHa: 415, approve: true },
+      { stream: "bamboo" as const, name: `${DEMO_PREFIX}B03${sfx}`, lng: 24.768, lat: -8.712, ha: 6, species: "oxytenanthera_abyssinica", count: 900, perHa: 150, approve: false },
       { stream: "miombo" as const, name: `${DEMO_PREFIX}M01${sfx}`, lng: 24.8, lat: -8.72, ha: 5, species: "Brachystegia spiciformis", count: 2500, approve: true },
       { stream: "miombo" as const, name: `${DEMO_PREFIX}M02${sfx}`, lng: 24.808, lat: -8.72, ha: 2, species: "Julbernardia paniculata", count: 900, approve: true },
       { stream: "miombo" as const, name: `${DEMO_PREFIX}M03${sfx}`, lng: 24.815, lat: -8.728, ha: 8, species: "Brachystegia boehmii", count: 0, approve: false },
@@ -207,7 +207,7 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
           id: photoId, entity: `${p.stream}.planting`, scopeId: made.siteId, mime: "image/jpeg", bytes: 0, sha256: DEMO_PHOTO_SHA, blobPath: "demo/placeholder.jpg",
           lat: p.lat, lng: p.lng, accuracyM: 5, takenAt: new Date(now.getTime() - 30 * 86_400_000), createdBy: ctx.user.id, deviceId: ctx.deviceId,
         });
-        await push([ins(`${p.stream}.planting`, made.siteId, { plantedOn: iso(new Date(now.getTime() - 30 * 86_400_000)), lines: [{ species: p.species, count: p.count }], isGapFilling: false, photos: [photoId], notes: "Demo" })]);
+        await push([ins(`${p.stream}.planting`, made.siteId, { plantedOn: iso(new Date(now.getTime() - 30 * 86_400_000)), lines: [p.stream === "bamboo" && "perHa" in p ? { species: p.species, perHa: p.perHa } : { species: p.species, count: p.count }], isGapFilling: false, photos: [photoId], notes: "Demo" })]);
       }
       created.push(`${p.stream} ${p.name}`);
     }

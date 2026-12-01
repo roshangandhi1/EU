@@ -67,6 +67,7 @@ export default async function ForestryStreamPage({ params, searchParams }: {
         actions={<>
           {canImport && <Link className="btn" href={`/${locale}/forestry/${s}/import`}><Icon name="upload" size={16} />{t(locale, "forestry.import.kmz")}</Link>}
           {pub && <PublishButton layer={s} locale={locale} labels={pub} />}
+          {permissions.can(me.user, fa(s, "settings.write"), { stream: s }) && <Link className="btn secondary" href={`/${locale}/forestry/${s}/settings`}><Icon name="wrench" size={16} />{t(locale, "forestry.set.link")}</Link>}
         </>}
       />
 
@@ -110,8 +111,9 @@ export default async function ForestryStreamPage({ params, searchParams }: {
           del={canDelete ? deleteLabels(locale) : undefined}
           plots={plots.map((p) => {
             const r = result.plots.find((x) => x.siteId === p.siteId)!;
-            const x = plotExtras(inputs.find((i) => i.siteId === p.siteId)!);
-            return { ...p, areaHa: p.geom ? areaHa(p.geom) : r.areaHa, plantedPerHa: r.plantedPerHa, outcome: r.outcome, plantedOn: x.plantedOn, plants: x.plants, survivalPct: x.survivalPct };
+            const area = p.geom ? areaHa(p.geom) : r.areaHa;
+            const x = plotExtras(inputs.find((i) => i.siteId === p.siteId)!, r.areaHa || area);
+            return { ...p, areaHa: area, plantedPerHa: r.plantedPerHa, outcome: r.outcome, plantedOn: x.plantedOn, plants: x.plants, survivalPct: x.survivalPct };
           })}
           labels={{
             plot: t(locale, "forestry.plot"),

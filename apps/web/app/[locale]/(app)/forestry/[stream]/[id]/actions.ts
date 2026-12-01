@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isLocale } from "@eu/core/i18n";
-import { fa, plotSchema, type ForestryStream } from "@eu/forestry";
+import { fa, plantingRules, plotSchema, type ForestryStream } from "@eu/forestry";
 import { plotBoundaries, plots } from "@eu/forestry/db/schema";
 import { handlePush } from "@eu/sync/server";
 import { addPlanting, deletePlanting, editPlanting, loadSettings, type PlantingInput } from "@eu/forestry/server";
@@ -94,26 +94,30 @@ export async function updatePlotAction(fd: FormData) {
 const canPlantOnWeb = (me: { user: Parameters<typeof permissions.can>[0] }) => permissions.can(me.user, "platform.admin", { stream: "platform" });
 
 /**
- * Reads a planting form: one count per species (blank = none), same rules as the phone's form
- * (a date not in the future, at least one species, whole counts of 1 or more).
+ * Reads a planting form: one figure per species (blank = none), same rules as the phone's form
+ * (a date not in the future, at least one species, whole numbers of 1 or more). Bamboo gives
+ * plants per hectare and has no replacement planting; miombo gives plants counted.
  */
 async function plantingInput(fd: FormData, stream: ForestryStream): Promise<PlantingInput | null> {
   const on = str(fd, "plantedOn");
   if (!isIsoDate(on) || on > todayDrc()) return null;
+  const rules = plantingRules[stream];
+  const prefix = rules.entry === "per_ha" ? "perha:" : "count:";
+  const max = rules.entry === "per_ha" ? 100_000 : 10_000_000;
   const known = new Set((await loadSettings(db(), stream)).speciesList.map((x) => x.key));
-  const lines: { species: string; count: number }[] = [];
+  const lines: PlantingInput["lines"] = [];
   for (const [k, v] of fd.entries()) {
-    if (!k.startsWith("count:") || typeof v !== "string" || !v.trim()) continue;
-    const species = k.slice(6);
+    if (!k.startsWith(prefix) || typeof v !== "string" || !v.trim()) continue;
+    const species = k.slice(prefix.length);
     const n = Number(v.replace(/[\s\u202f]/g, ""));
-    if (!known.has(species) || !Number.isInteger(n) || n < 1 || n > 10_000_000) return null;
-    lines.push({ species, count: n });
+    if (!known.has(species) || !Number.isInteger(n) || n < 1 || n > max) return null;
+    lines.push(rules.entry === "per_ha" ? { species, perHa: n } : { species, count: n });
   }
   if (lines.length === 0) return null;
   const team = str(fd, "team");
   const notes = str(fd, "notes");
   if (team.length > 200 || notes.length > 4000) return null;
-  return { plantedOn: on, lines, isGapFilling: str(fd, "kind") === "gap", team: team || null, notes: notes || null };
+  return { plantedOn: on, lines, isGapFilling: rules.replacement && str(fd, "kind") === "gap", team: team || null, notes: notes || null };
 }
 
 export async function addPlantingAction(fd: FormData) {

@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { isLocale, t } from "@eu/core/i18n";
-import { fa, type ForestryStream } from "@eu/forestry";
+import { fa, speciesLabel, type ForestryStream } from "@eu/forestry";
 import { loadSettings } from "@eu/forestry/server";
 import { currentPrincipal } from "@/lib/session";
 import { db } from "@/lib/http";
@@ -37,7 +37,7 @@ export default async function ImportPage({ params }: { params: Promise<{ locale:
         locale={locale}
         stream={s}
         canApprove={canApprove}
-        species={settings.speciesList.map((x) => ({ key: x.key, label: x.latin }))}
+        species={settings.speciesList.map((x) => ({ key: x.key, label: speciesLabel(x, locale) }))}
         labels={{
           ...Object.fromEntries(KEYS.map((k) => [k, t(locale, `forestry.import.${k}`)])),
           area: t(locale, "forestry.area_ha"),
