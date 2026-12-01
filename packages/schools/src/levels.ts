@@ -62,3 +62,8 @@ export function defaultSemesters(year: { startsOn: string; endsOn: string }): { 
     { number: 2, startsOn: clip(`${y + 1}-01-11`), endsOn: clip(`${y + 1}-07-02`) },
   ];
 }
+
+/** A class's short code: its own code from Setup ("CPPA", "1HP"), else level number + section ("1A"). */
+export const classCodeOf = (c: { level: number; section: string; code?: string | null }): string => (c.code?.trim() ? c.code.trim().toUpperCase() : `${c.level}${c.section}`);
+/** A code as typed in a file or a search: upper case, no spaces or dots. */
+export const plainCode = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase().replace(/[\s.]+/g, "");

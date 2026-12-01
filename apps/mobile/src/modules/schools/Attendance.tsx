@@ -1,4 +1,4 @@
-import { absenceReason, activeOn, planRegister, type Absence, type Student } from "@eu/schools/mobile";
+import { absenceReason, activeOn, dayAverage, planRegister, type Absence, type Student } from "@eu/schools/mobile";
 import { colors, space } from "@eu/core/tokens";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -153,6 +153,21 @@ export function Attendance({ session, data, onBack }: { session: Session; data: 
   const top = (
     <View style={s.top}>
       <DateField value={date} onChange={setDate} max={today()} todayLabel={t("app.today")} yesterdayLabel={t("app.yesterday")} />
+      {classes.length > 0 && (() => {
+        const all = dayAverage(date, classes.map((c) => c.id), data.enrolments, data.absences, data.registers, data.years);
+        const one = cls ? dayAverage(date, [cls.id], data.enrolments, data.absences, data.registers, data.years) : null;
+        const pct = (x: number | null) => (x === null ? "—" : `${Math.round(x)} %`);
+        return (
+          <Card>
+            <Txt variant="label">{t("schools.fb.avgToday")}</Txt>
+            <View style={{ flexDirection: "row", gap: space.md }}>
+              <Stat value={pct(all.percent)} label={t("schools.fb.wholeSchool")} tone={all.percent !== null && all.percent < 80 ? "warning" : undefined} />
+              {one && cls ? <Stat value={pct(one.percent)} label={classLabel(cls, shifts, t, LV)} /> : null}
+            </View>
+            <Txt variant="small" tone="muted">{all.taken ? t("schools.fb.avgHint", { taken: all.taken, total: all.classes }) : t("schools.fb.avgNone")}</Txt>
+          </Card>
+        );
+      })()}
       {classes.length === 0 ? (
         <Notice tone="warning">{t("schools.mobile.noClasses")}</Notice>
       ) : (

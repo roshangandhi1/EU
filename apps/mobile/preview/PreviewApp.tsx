@@ -14,6 +14,7 @@ import "../src/strings";
 import { LocaleContext } from "../src/i18n";
 import type { Session } from "../src/session";
 import { Home, Revoked } from "../src/screens/Home";
+import { defaultSubjects } from "@eu/schools/mobile";
 import { SetPin, Unlock } from "../src/screens/Pin";
 import { ChangePassword } from "../src/screens/ChangePassword";
 import { SignIn } from "../src/screens/SignIn";
@@ -63,6 +64,10 @@ function demoStore(): Map<string, Row[]> {
     put("school.enrolment", sc, { studentId: sid, classId: classIds[level - 1], academicYearId: yearId, enrolledOn: `${y}-09-01`, leftOn: null, status: "active" });
     pupils.push({ sid, cid: classIds[level - 1]! });
   }
+  // A few marks (P1) for year-1 pupils, so the profile and the marks screen are not empty.
+  const subj = defaultSubjects(1, "fr").slice(0, 4);
+  pupils.filter((p) => p.cid === classIds[0]).forEach((p, i) => subj.forEach((sb, j) => put("school.mark", sc, { studentId: p.sid, classId: p.cid, subject: sb.code, period: "P1", score: Math.max(0, sb.maxPoints - ((i + j) % 4)), absent: false, letter: null })));
+  pupils.slice(0, 6).forEach((p, i) => put("school.measurement", sc, { studentId: p.sid, measuredOn: `${y}-09-15`, heightCm: 110 + i * 3, weightKg: 19 + i }));
   for (let back = 1; back <= 5; back++) {
     const day = daysAgo(back);
     for (const cid of classIds) put("school.register", sc, { classId: cid, date: day });
@@ -129,7 +134,9 @@ function makeSession(phase: Session["phase"], empty: boolean, sync: SyncMode, no
     phase,
     changes: 0,
     user: { id: "preview-user", name: "Roshan" },
-    roles: [{ role: "system_admin", scope: { type: "global" } }],
+    // &role=headteacher|school_admin previews a school role at the demo school (default: system admin).
+    roles: q().get("role") ? [{ role: q().get("role"), scope: { type: "site", siteId: "demo-school-1", stream: "schools" } }] : [{ role: "system_admin", scope: { type: "global" } }],
+    perms: undefined,
     notice,
     otherUser: other ? { name: "Mukendi Grâce", records: 4, photos: 2, canSendNow: true } : null,
     status: {

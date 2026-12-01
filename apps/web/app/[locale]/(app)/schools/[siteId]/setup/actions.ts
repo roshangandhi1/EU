@@ -176,6 +176,8 @@ export const addClass = form((c, fd) =>
     section: str(fd, "section").toUpperCase() || "A",
     shift: str(fd, "shift"),
     classroomId: orNull(str(fd, "classroomId")),
+    code: orNull(str(fd, "code").toUpperCase().replace(/\s+/g, "")),
+    name: orNull(str(fd, "name")),
   }, (f) => checkClass(f as never, c.d.classes)));
 
 const termEnd = (c: Ctx, termId: string | null) => (termId ? c.d.terms.find((t) => t.id === termId && !t.voidedAt)?.endsOn ?? null : null);
@@ -291,6 +293,8 @@ export const editClass = form((c, fd) => {
     section: str(fd, "section").toUpperCase() || "A",
     shift: str(fd, "shift"),
     classroomId: orNull(str(fd, "classroomId")),
+    code: orNull(str(fd, "code").toUpperCase().replace(/\s+/g, "")),
+    name: orNull(str(fd, "name")),
   }, (f) => checkClass(f as never, c.d.classes, id));
 });
 
