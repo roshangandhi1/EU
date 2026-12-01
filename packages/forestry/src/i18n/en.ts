@@ -1,3 +1,5 @@
+import { opsEn } from "./ops-en";
+
 export const en = {
   "forestry.bamboo": "Bamboo",
   "forestry.miombo": "Miombo",
@@ -252,5 +254,6 @@ export const en = {
   "forestry.pl.invalid": "Check the planting: a date not in the future and at least one species with a whole number of 1 or more.",
   "forestry.pl.photo_note": "Hectares count only with a dated photo: add one from the phone if this plot has none yet.",
   "forestry.pl.no_species": "No species are set up for this stream yet.",
+  ...opsEn,
 } as const;
 export type ForestryKey = keyof typeof en;

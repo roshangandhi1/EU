@@ -37,6 +37,7 @@ export default async function AppLayout({ children, params }: { children: React.
         ...(a.streams.boreholes ? [{ href: `${b}/boreholes`, label: u("nav.boreholes"), icon: "drop", color: "var(--accent-boreholes)" }] : []),
         ...(a.streams.bamboo ? [{ href: `${b}/forestry/bamboo`, label: u("nav.bamboo"), icon: "bamboo", color: "var(--accent-bamboo)" }] : []),
         ...(a.streams.miombo ? [{ href: `${b}/forestry/miombo`, label: u("nav.miombo"), icon: "tree", color: "var(--accent-miombo)" }] : []),
+        ...(a.streams.forestry ? [{ href: `${b}/forestry/operations`, label: u("nav.forestryOps"), icon: "clipboard", color: "var(--accent-bamboo)" }] : []),
       ],
     },
     {

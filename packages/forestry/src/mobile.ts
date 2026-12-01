@@ -10,3 +10,4 @@ export type * from "./types";
 export { defaultSettings } from "./defaults";
 export { strings as forestryStrings, registerForestryStrings } from "./i18n";
 export { fa, FORESTRY_STREAMS, type ForestryStream } from "./actions";
+export * from "./ops";

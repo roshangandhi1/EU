@@ -3,6 +3,7 @@ import * as t from "./db/schema";
 import * as v from "./validation";
 import { fa, FORESTRY_STREAMS, type ForestryStream } from "./actions";
 import { z } from "zod";
+import { opsEntities } from "./ops/entities";
 
 const settingsSchema = z.object({
   densityRulePerHa: z.number().int().positive().max(100_000),
@@ -66,4 +67,4 @@ function forStream(s: ForestryStream) {
   ];
 }
 
-export const forestryEntities = FORESTRY_STREAMS.flatMap(forStream);
+export const forestryEntities = [...FORESTRY_STREAMS.flatMap(forStream), ...opsEntities];

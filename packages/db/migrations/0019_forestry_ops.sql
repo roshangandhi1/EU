@@ -1,0 +1,126 @@
+CREATE TABLE "forestry_ops_activities" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"scope_id" text NOT NULL,
+	"created_by" text NOT NULL,
+	"device_id" text NOT NULL,
+	"device_time" timestamp with time zone NOT NULL,
+	"server_time" timestamp with time zone NOT NULL,
+	"updated_server_time" timestamp with time zone NOT NULL,
+	"edited_device_time" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"field_versions" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"clock_suspect" boolean DEFAULT false NOT NULL,
+	"voided_at" timestamp with time zone,
+	"void_reason" text,
+	"key" text NOT NULL,
+	"name_en" text NOT NULL,
+	"name_fr" text NOT NULL,
+	"section" text NOT NULL,
+	"unit" text NOT NULL,
+	"location" text NOT NULL,
+	"plot_stream" text,
+	"needs_species" boolean DEFAULT false NOT NULL,
+	"asks_method" boolean DEFAULT false NOT NULL,
+	"is_weeding" boolean DEFAULT false NOT NULL,
+	"weekly_target" double precision,
+	"target_basis" text,
+	"md_per_ha_target" double precision,
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"active" boolean DEFAULT true NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "forestry_ops_entries" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"scope_id" text NOT NULL,
+	"created_by" text NOT NULL,
+	"device_id" text NOT NULL,
+	"device_time" timestamp with time zone NOT NULL,
+	"server_time" timestamp with time zone NOT NULL,
+	"updated_server_time" timestamp with time zone NOT NULL,
+	"edited_device_time" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"field_versions" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"clock_suspect" boolean DEFAULT false NOT NULL,
+	"voided_at" timestamp with time zone,
+	"void_reason" text,
+	"work_date" date NOT NULL,
+	"activity_key" text NOT NULL,
+	"plot_site_id" text,
+	"location_text" text,
+	"species_key" text,
+	"quantity" double precision,
+	"workers" integer,
+	"mandays" double precision,
+	"method" text,
+	"note" text,
+	"photos" jsonb DEFAULT '[]'::jsonb NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "forestry_ops_hse" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"scope_id" text NOT NULL,
+	"created_by" text NOT NULL,
+	"device_id" text NOT NULL,
+	"device_time" timestamp with time zone NOT NULL,
+	"server_time" timestamp with time zone NOT NULL,
+	"updated_server_time" timestamp with time zone NOT NULL,
+	"edited_device_time" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"field_versions" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"clock_suspect" boolean DEFAULT false NOT NULL,
+	"voided_at" timestamp with time zone,
+	"void_reason" text,
+	"occurred_on" date NOT NULL,
+	"kind" text NOT NULL,
+	"item" text NOT NULL,
+	"quantity" double precision,
+	"unit" text,
+	"mandays" double precision,
+	"location_text" text,
+	"status" text NOT NULL,
+	"details" text,
+	"next_step" text,
+	"due_on" date,
+	"priority" text
+);
+--> statement-breakpoint
+CREATE TABLE "forestry_ops_species" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"scope_id" text NOT NULL,
+	"created_by" text NOT NULL,
+	"device_id" text NOT NULL,
+	"device_time" timestamp with time zone NOT NULL,
+	"server_time" timestamp with time zone NOT NULL,
+	"updated_server_time" timestamp with time zone NOT NULL,
+	"edited_device_time" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"field_versions" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"clock_suspect" boolean DEFAULT false NOT NULL,
+	"voided_at" timestamp with time zone,
+	"void_reason" text,
+	"key" text NOT NULL,
+	"name" text NOT NULL,
+	"species_group" text NOT NULL,
+	"baseline" integer DEFAULT 0 NOT NULL,
+	"baseline_as_of" date,
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"active" boolean DEFAULT true NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "forestry_ops_weeks" (
+	"week_start" date PRIMARY KEY NOT NULL,
+	"status" text DEFAULT 'draft' NOT NULL,
+	"narrative" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"submitted_by" text,
+	"submitted_at" timestamp with time zone,
+	"signed_off_by" text,
+	"signed_off_at" timestamp with time zone,
+	"snapshot" jsonb,
+	"updated_by" text NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX "forestry_ops_activities_key_idx" ON "forestry_ops_activities" USING btree ("key");--> statement-breakpoint
+CREATE INDEX "forestry_ops_entries_date_idx" ON "forestry_ops_entries" USING btree ("work_date");--> statement-breakpoint
+CREATE INDEX "forestry_ops_hse_date_idx" ON "forestry_ops_hse" USING btree ("occurred_on");--> statement-breakpoint
+CREATE INDEX "forestry_ops_species_key_idx" ON "forestry_ops_species" USING btree ("key");

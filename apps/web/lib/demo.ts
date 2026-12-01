@@ -20,8 +20,9 @@ import { createBorehole, loadTemplates, saveTemplate } from "@eu/boreholes/serve
 import { boreholes as boreholeTable } from "@eu/boreholes/db/schema";
 import { defaultTemplate } from "@eu/boreholes";
 import { commitImport, DEMO_PHOTO_SHA } from "@eu/forestry/server";
+import { opsEntries, opsHse } from "@eu/forestry/db/schema";
 import { plots as plotTable } from "@eu/forestry/db/schema";
-import { areaHa, type ImportCandidate } from "@eu/forestry";
+import { addDays, areaHa, SAMPLE_HSE, SAMPLE_WEEK, weekStartOf, type ImportCandidate } from "@eu/forestry";
 import { DRC_SCHEME, createSchoolSite, defaultSubjects, maxFor, periodsOf, schoolsTables } from "@eu/schools";
 import { handlePush, type SyncContext } from "@eu/sync/server";
 import type { Mutation } from "@eu/sync";
@@ -193,6 +194,7 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
       { stream: "miombo" as const, name: `${DEMO_PREFIX}M03${sfx}`, lng: 24.815, lat: -8.728, ha: 8, species: "Brachystegia boehmii", count: 0, approve: false },
     ];
     const approveFrom = iso(new Date(now.getTime() - 45 * 86_400_000));
+    const bambooSites: string[] = [];
     for (const [i, p] of plots.entries()) {
       const r = await commitImport(ctx, [candidate(i, p.name, p.lng, p.lat, p.ha)], {
         stream: p.stream, village: "Kiabukwa", sourceName: "demo", status: p.count ? "planted" : "pegged", species: [p.species],
@@ -200,6 +202,7 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
       });
       const made = r.created[0];
       if (!made) throw new Error(`demo plot ${r.rejected[0]?.reason}`);
+      if (p.stream === "bamboo") bambooSites.push(made.siteId);
       if (p.count) {
         // A placeholder photo record stands in for the planting photo, so demo hectares count as evidenced.
         const photoId = id();
@@ -210,6 +213,22 @@ export async function loadDemo(userCtx: SyncContext): Promise<DemoResult> {
         await push([ins(`${p.stream}.planting`, made.siteId, { plantedOn: iso(new Date(now.getTime() - 30 * 86_400_000)), lines: [{ species: p.species, count: p.count }], isGapFilling: false, photos: [photoId], notes: "Demo" })]);
       }
       created.push(`${p.stream} ${p.name}`);
+    }
+
+    // Forestry operations: last week's work log, from a real GoCongo week, on the demo bamboo plots.
+    if (ctx.permissions.can(ctx.user, "forestry.ops.write", { stream: "forestry" })) {
+      const monday = addDays(weekStartOf(todayDrc(now)), -7);
+      const plotFor: Record<string, string | undefined> = { A001: bambooSites[0], A002: bambooSites[1], A003: bambooSites[2], A004: bambooSites[0] };
+      await softPush(SAMPLE_WEEK.map((e) => ins("forestry.ops_entry", "forestry", {
+        workDate: addDays(monday, e.day), activityKey: e.activityKey, plotSiteId: e.plotCode ? plotFor[e.plotCode] ?? null : null,
+        locationText: e.plotCode ? null : e.locationText ?? null, speciesKey: e.speciesKey ?? null, quantity: e.quantity ?? null,
+        workers: e.workers ?? null, mandays: e.mandays ?? null, method: e.method ?? null, note: e.note ?? null,
+      })));
+      await softPush(SAMPLE_HSE.map((h) => ins("forestry.ops_hse", "forestry", {
+        occurredOn: addDays(monday, h.day), kind: h.kind, item: h.item, quantity: h.quantity ?? null, unit: h.unit ?? null, status: h.status,
+        details: h.details ?? null, locationText: h.locationText ?? null,
+      })));
+      created.push(`forestry operations week ${monday}`);
     }
 
     // Boreholes: three, with the default maintenance checklist if none exists yet.
@@ -314,6 +333,11 @@ export async function removeDemo(ctx: SyncContext): Promise<{ ok: true; voided: 
       seen.add(r.id);
       mutations.push({ mutationId: crypto.randomUUID(), entity: e.name, recordId: r.id, op: "void", scopeId: r.scopeId, voidReason: VOID_REASON, deviceTime: nowIso });
     }
+  }
+  // Forestry operations records are stream-wide (not under a site): void those the loader wrote.
+  for (const [entity, t] of [["forestry.ops_entry", opsEntries], ["forestry.ops_hse", opsHse]] as const) {
+    const rows = await d.select({ id: (t as AnyDb).id }).from(t).where(and(eq((t as AnyDb).deviceId, DEMO_DEVICE_ID), isNull((t as AnyDb).voidedAt)));
+    for (const r of rows) mutations.push({ mutationId: crypto.randomUUID(), entity, recordId: r.id, op: "void", scopeId: "forestry", voidReason: VOID_REASON, deviceTime: nowIso });
   }
   const results = [];
   for (let i = 0; i < mutations.length; i += 100) results.push(...(await handlePush(ctx, { deviceNow: nowIso, mutations: mutations.slice(i, i + 100) })).results);
