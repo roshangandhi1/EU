@@ -77,7 +77,10 @@ export function cleanOverrides(input: Record<string, readonly string[]>): RoleOv
  * Settings phones receive (in GET /api/me after each sync), with their defaults. Add a key here
  * when the Android app needs it; everything else stays on the server.
  */
-export const PHONE_SETTINGS: Record<string, unknown> = {};
+export const PHONE_SETTINGS: Record<string, unknown> = {
+  /** "Show password" on sign-in, per app (the phone also reads it before sign-in from /api/public-settings). */
+  "auth.show_password": { web: true, mobile: true },
+};
 
 export async function phoneSettings(): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};

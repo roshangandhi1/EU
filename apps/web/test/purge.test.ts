@@ -42,6 +42,18 @@ describe("who may permanently delete (default roles)", () => {
     expect(canPurge(permissions, u("headteacher", { type: "site", siteId: "s1", stream: "schools" }), "schools")).toBe(false);
     expect(canPurge(permissions, u("system_admin"), "platform")).toBe(false);
   });
+
+  it("follows the roles saved in Settings", () => {
+    const u = (role: Role) => ({ id: "x", assignments: [{ role, scope: { type: "global" } as const }] });
+    try {
+      permissions.setOverrides({ "boreholes.archive.purge": ["system_admin"] });
+      expect(canPurge(permissions, u("programme_manager"), "boreholes")).toBe(false);
+      expect(canPurge(permissions, u("programme_manager"), "schools")).toBe(true);
+      expect(canPurge(permissions, u("system_admin"), "boreholes")).toBe(true);
+    } finally {
+      permissions.setOverrides({});
+    }
+  });
 });
 
 describe("permanent delete of an archived site", () => {

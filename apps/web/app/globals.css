@@ -894,3 +894,10 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .perm-grid td:first-child { min-width: 240px; }
 .perm-grid input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gc-green, #1f5c3a); cursor: pointer; }
 .perm-grid tbody tr { cursor: default; }
+
+/* Admin > Settings: simple on/off settings */
+.setting-toggles { display: flex; flex-direction: column; gap: 12px; }
+.setting-toggle { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; cursor: pointer; }
+.setting-toggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gc-green, #1b6b36); flex: none; }
+.setting-toggle > span { display: flex; flex-direction: column; gap: 2px; }
+.setting-toggle .small { font-weight: 400; }

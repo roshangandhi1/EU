@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAction } from "@/lib/admin";
 import { cleanOverrides, ROLE_PERMISSIONS, setSetting } from "@/lib/app-settings";
+import { SHOW_PASSWORD_KEY } from "@/lib/show-password";
 
 const str = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -24,4 +25,12 @@ export async function savePermissionsAction(fd: FormData) {
   await setSetting(me.user.id, ROLE_PERMISSIONS, cleanOverrides(input));
   revalidatePath(`/${locale}`, "layout");
   redirect(`${path}?ok=saved`);
+}
+
+/** Saves "Show password" on/off for the web and the phone app. */
+export async function saveSignInAction(fd: FormData) {
+  const { me, locale } = await requireAction(str(fd, "locale"), "platform.admin");
+  await setSetting(me.user.id, SHOW_PASSWORD_KEY, { web: fd.get("web") === "on", mobile: fd.get("mobile") === "on" });
+  revalidatePath(`/${locale}`, "layout");
+  redirect(`/${locale}/admin/settings?ok=signin#sign-in`);
 }

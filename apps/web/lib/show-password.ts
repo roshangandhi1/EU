@@ -14,5 +14,6 @@ export function normaliseShowPassword(v: unknown): ShowPassword {
 }
 
 export async function showPasswordSetting(): Promise<ShowPassword> {
-  return SHOW_PASSWORD_DEFAULT;
+  const { getSetting } = await import("./app-settings");
+  return normaliseShowPassword(await getSetting<unknown>(SHOW_PASSWORD_KEY, SHOW_PASSWORD_DEFAULT));
 }

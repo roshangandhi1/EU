@@ -30,8 +30,8 @@ const EXTRA_TABLES: AnyDb[] = [photoPoints];
 export const purgeAction = (stream: string) => `${stream}.archive.purge`;
 
 /** May the user permanently delete archived material of this stream? */
-export function canPurge(permissions: PermissionRegistry, user: UserContext, stream: string): boolean {
-  return (PURGE_STREAMS as readonly string[]).includes(stream) && permissions.can(user, purgeAction(stream), { stream: stream as Stream });
+export function canPurge(permissions: PermissionRegistry, user: UserContext, stream: string, siteId?: string): boolean {
+  return (PURGE_STREAMS as readonly string[]).includes(stream) && permissions.can(user, purgeAction(stream), { stream: stream as Stream, siteId: siteId ?? null });
 }
 
 /** Can the user purge in at least one stream (decides whether the Archived lists are shown)? */
@@ -73,7 +73,7 @@ export async function purgePreview(ctx: PurgeCtx, siteId: string): Promise<{ ok:
   const d = ctx.db as AnyDb;
   const [site] = await d.select().from(sites).where(eq(sites.id, siteId));
   if (!site) return { ok: false, reason: "not_found" };
-  if (!canPurge(ctx.permissions, ctx.user, site.stream)) return { ok: false, reason: "forbidden" };
+  if (!canPurge(ctx.permissions, ctx.user, site.stream, site.id)) return { ok: false, reason: "forbidden" };
   if (site.active || (await liveCount(d, ctx.entities, site)) > 0) return { ok: false, reason: "not_archived" };
   let records = 0;
   for (const t of siteTables(ctx.entities, site.stream)) {
@@ -92,7 +92,7 @@ export async function purgeSite(ctx: PurgeCtx, siteId: string, confirmName: stri
   const d = ctx.db as AnyDb;
   const [site] = await d.select().from(sites).where(eq(sites.id, siteId));
   if (!site) return { ok: false, reason: "not_found" };
-  if (!canPurge(ctx.permissions, ctx.user, site.stream)) return { ok: false, reason: "forbidden" };
+  if (!canPurge(ctx.permissions, ctx.user, site.stream, site.id)) return { ok: false, reason: "forbidden" };
   if (confirmName.trim() !== site.name.trim()) return { ok: false, reason: "name_mismatch" };
   if (site.active || (await liveCount(d, ctx.entities, site)) > 0) return { ok: false, reason: "not_archived" };
   const [child] = await d.select({ id: sites.id }).from(sites).where(and(eq(sites.parentId, siteId), eq(sites.active, true)));
