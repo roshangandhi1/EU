@@ -272,7 +272,8 @@ export function readClass(raw: string): { level: number | null; section: string 
   let s = plain(raw);
   const shift: "morning" | "afternoon" | null = /apres ?-?midi|afternoon|soir/.test(s) ? "afternoon" : /matin|morning|avant ?-?midi/.test(s) ? "morning" : null;
   s = s.replace(/apres ?-?midi|afternoon|soir|matin(ee)?|morning|avant ?-?midi|vacation|shift/g, " ");
-  const lv = /([1-8])(?:\s*(?:ere|er|re|eme|e|st|nd|rd|th)(?![a-z]))?/.exec(s);
+  // Levels run past 8 (secondary 9, 10, ...): read the whole number, so "10A" is not level 1.
+  const lv = /(?<![0-9])(1[0-9]|[1-9])(?![0-9])(?:\s*(?:ere|er|re|eme|e|st|nd|rd|th)(?![a-z]))?/.exec(s);
   const level = lv ? Number(lv[1]) : null;
   if (lv) s = s.slice(0, lv.index) + " " + s.slice(lv.index + lv[0].length);
   s = s.replace(/\b(annee|annees|year|classe|class|primaire|primary|degre|grade|niveau|section)\b/g, " ");
