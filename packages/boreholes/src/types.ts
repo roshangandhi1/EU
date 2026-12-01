@@ -38,3 +38,17 @@ export interface MaintenanceTaskDef {
   /** A failed result opens a fault. */
   failOpensFault: boolean;
 }
+
+/** A ticket is a fault (something broken) or a task (work to do). Both live in borehole_faults. */
+export type TicketKind = "fault" | "task";
+export type TicketSeverity = "no_water" | "reduced" | "minor";
+/** Where a ticket came from: a failed check on a visit, a web flow test, or opened by hand. */
+export type TicketSource = "visit" | "flow_test" | "manual";
+export type TicketOutcome = "done" | "cancelled";
+
+/** One entry of the configurable task type list (borehole settings). Retired types stay for history. */
+export interface TicketTypeDef {
+  key: string;
+  label: { en: string; fr: string };
+  active: boolean;
+}
