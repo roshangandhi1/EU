@@ -155,6 +155,13 @@
       "when": 1796116502876,
       "tag": "0021_forestry_ops",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796117475550,
+      "tag": "0022_forestry_area_planted",
+      "breakpoints": true
     }
   ]
 }
