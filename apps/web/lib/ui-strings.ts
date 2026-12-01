@@ -64,6 +64,7 @@ export const uiStrings = {
       boreholes: "Boreholes",
       bamboo: "Bamboo",
       miombo: "Miombo woodland",
+      forestryOps: "Forestry operations",
       admin: "Administration",
       users: "Users & access",
       phones: "Phones",
@@ -76,7 +77,7 @@ export const uiStrings = {
       system_admin: "System administrator", programme_manager: "Programme manager", stream_lead: "Stream lead",
       field_officer: "Field officer", viewer: "Viewer", headteacher: "Headteacher", school_admin: "School administrator",
     },
-    streams: { platform: "Platform", schools: "Schools", bamboo: "Bamboo", miombo: "Miombo", boreholes: "Boreholes" },
+    streams: { platform: "Platform", schools: "Schools", bamboo: "Bamboo", miombo: "Miombo", boreholes: "Boreholes", forestry: "Forestry operations" },
     scope: { global: "All streams", stream: "{stream}", site: "{site}" },
     home: {
       eyebrow: "GoCongo × EU Global Gateway",
@@ -289,6 +290,7 @@ export const uiStrings = {
       boreholes: "Forages",
       bamboo: "Bambou",
       miombo: "Forêt de miombo",
+      forestryOps: "Opérations forestières",
       admin: "Administration",
       users: "Utilisateurs et accès",
       phones: "Téléphones",
@@ -301,7 +303,7 @@ export const uiStrings = {
       system_admin: "Administrateur système", programme_manager: "Responsable de programme", stream_lead: "Responsable de volet",
       field_officer: "Agent de terrain", viewer: "Lecteur", headteacher: "Directeur d'école", school_admin: "Administrateur d'école",
     },
-    streams: { platform: "Plateforme", schools: "Écoles", bamboo: "Bambou", miombo: "Miombo", boreholes: "Forages" },
+    streams: { platform: "Plateforme", schools: "Écoles", bamboo: "Bambou", miombo: "Miombo", boreholes: "Forages", forestry: "Opérations forestières" },
     scope: { global: "Tous les volets", stream: "{stream}", site: "{site}" },
     home: {
       eyebrow: "GoCongo × Global Gateway de l'UE",

@@ -16,7 +16,7 @@ import { showPasswordSetting } from "@/lib/show-password";
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("settings.title");
 
-const STREAM_ORDER: Stream[] = ["platform", "schools", "boreholes", "bamboo", "miombo"];
+const STREAM_ORDER: Stream[] = ["platform", "schools", "boreholes", "bamboo", "miombo", "forestry"];
 
 export default async function SettingsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { locale, allowed } = await adminAccess((await params).locale, "platform.admin");

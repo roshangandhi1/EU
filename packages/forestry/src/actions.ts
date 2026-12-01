@@ -1,4 +1,5 @@
 import type { ActionMap, Role } from "@eu/core";
+import { opsActions } from "./ops/access";
 
 export type ForestryStream = "bamboo" | "miombo";
 export const FORESTRY_STREAMS: ForestryStream[] = ["bamboo", "miombo"];
@@ -31,6 +32,10 @@ export type ForestryVerb = keyof typeof verbs;
 
 export const fa = (stream: ForestryStream, verb: ForestryVerb) => `${stream}.${verb}`;
 
-export const forestryActions: ActionMap = Object.fromEntries(
-  FORESTRY_STREAMS.flatMap((s) => Object.entries(verbs).map(([v, roles]) => [fa(s, v as ForestryVerb), { stream: s, roles }])),
-);
+export const forestryActions: ActionMap = {
+  ...Object.fromEntries(
+    FORESTRY_STREAMS.flatMap((s) => Object.entries(verbs).map(([v, roles]) => [fa(s, v as ForestryVerb), { stream: s, roles }])),
+  ),
+  // The weekly operations log (stream "forestry"), see ops/access.ts.
+  ...opsActions,
+};

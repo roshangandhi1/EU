@@ -15,7 +15,7 @@ import { titled } from "@/lib/meta";
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("ui.users.title");
 
-const STREAMS = ["schools", "boreholes", "bamboo", "miombo"] as const;
+const STREAMS = ["schools", "boreholes", "bamboo", "miombo", "forestry"] as const;
 
 export default async function UsersPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ done?: string; err?: string; name?: string; email?: string; roleScope?: string; userLocale?: string }> }) {
   const { locale: l } = await params;

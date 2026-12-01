@@ -176,3 +176,4 @@ export const forestrySettings = pgTable("forestry_settings", {
   maxSamplesPerPlot: integer("max_samples_per_plot").notNull(),
   speciesList: jsonb("species_list").$type<{ key: string; latin: string; en?: string; fr?: string; native?: boolean }[]>().notNull(),
 });
+export * from "./ops-schema";

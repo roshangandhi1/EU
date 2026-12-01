@@ -916,4 +916,48 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .suggest-none { padding: 10px; color: var(--muted); }
 .opt-set { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; } .opt-set legend { font-weight: 650; margin-bottom: 6px; }
 .growth-add { padding: 14px 16px 16px; border-top: 1px solid var(--line); } .pupil-delete { margin-top: 4px; }
+
+/* ---------------------------------------------------------------- Forestry operations (weekly report) */
+.ops-weekbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 16px; margin: 0 0 16px; box-shadow: var(--shadow-sm); }
+.ops-weeknav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ops-weeknav > div { display: flex; flex-direction: column; min-width: 0; }
+.ops-weektitle { font-size: 1.05rem; }
+.ops-weekmeta { color: var(--muted); font-size: 13px; }
+.ops-weekactions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ops-weekactions form { display: contents; }
+.ops-miss { margin-left: 8px; }
+.ops-eff { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ops-pct { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.ops-bar { display: inline-block; width: 64px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ops-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--good); }
+.ops-bar.warn > span { background: var(--gc-orange); }
+.ops-bar.bad > span { background: var(--critical); }
+.ops-gaps { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.ops-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 24px; align-items: start; }
+@media (max-width: 1000px) { .ops-two { grid-template-columns: minmax(0, 1fr); } }
+.ops-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.ops-dl dt { color: var(--muted); font-weight: 600; font-size: 13.5px; }
+.ops-dl dd { margin: 0; }
+.ops-dl ul { margin: 0; padding-left: 18px; }
+.ops-groups { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.ops .ops-hot td { background: var(--gc-green-tint); }
+.ops-off td { color: var(--muted); }
+.ops-narr { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; }
+.ops-narr h3 { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+.ops-narr ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ops-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.ops-grid-wrap { overflow-x: auto; }
+.ops-grid { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ops-grid th, .ops-grid td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.ops-grid thead th { background: var(--surface-alt); color: var(--muted); font-size: 12.5px; font-weight: 650; }
+.ops-grid .num { text-align: right; }
+.ops-grid tbody th[scope="row"] { font-weight: 500; }
+.ops-grid tbody td:last-child { background: var(--surface-alt); }
+.ops-grid-sec th { background: var(--gc-green-tint); color: var(--gc-green-dark); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; }
+.ops-grid-total th, .ops-grid-total td { font-weight: 700; border-top: 2px solid var(--border-strong); }
+@media (max-width: 640px) {
+  .ops-weekbar { padding: 12px; }
+  .ops-grid th[scope="row"] { position: sticky; left: 0; background: var(--surface); z-index: 1; white-space: normal; min-width: 140px; }
+}
+.ops .nowrap { white-space: nowrap; }
 .att-average { margin: 0 0 16px; }

@@ -1,4 +1,5 @@
 import type { ForestryKey } from "./en";
+import { opsFr } from "./ops-fr";
 
 export const fr: Record<ForestryKey, string> = {
   "forestry.bamboo": "Bambou",
@@ -254,6 +255,7 @@ export const fr: Record<ForestryKey, string> = {
   "forestry.pl.invalid": "Vérifiez la plantation : une date qui n'est pas dans le futur et au moins une espèce avec un nombre entier de 1 ou plus.",
   "forestry.pl.photo_note": "Les hectares ne comptent qu'avec une photo datée : ajoutez-en une depuis le téléphone si cette parcelle n'en a pas encore.",
   "forestry.pl.no_species": "Aucune espèce n'est encore configurée pour ce volet.",
+  ...opsFr,
   "forestry.pl.per_ha": "Plants par hectare, par espèce",
   "forestry.pl.per_ha_hint": "Le total est calculé à partir de la superficie de la parcelle ({ha} ha). Laisser vide une espèce non plantée.",
   "forestry.pl.per_ha_no_area": "Cette parcelle n'a pas encore de limite : le total sera calculé dès qu'elle en aura une.",

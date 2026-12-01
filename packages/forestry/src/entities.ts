@@ -3,6 +3,7 @@ import * as t from "./db/schema";
 import * as v from "./validation";
 import { fa, FORESTRY_STREAMS, type ForestryStream } from "./actions";
 import { z } from "zod";
+import { opsEntities } from "./ops/entities";
 
 export const settingsSchema = z.object({
   stream: v.stream,
@@ -68,4 +69,4 @@ function forStream(s: ForestryStream) {
   ];
 }
 
-export const forestryEntities = FORESTRY_STREAMS.flatMap(forStream);
+export const forestryEntities = [...FORESTRY_STREAMS.flatMap(forStream), ...opsEntities];
