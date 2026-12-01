@@ -40,6 +40,10 @@ describe("dates and classes", () => {
     expect(readClass("3e B après-midi")).toEqual({ level: 3, section: "B", shift: "afternoon" });
     expect(readClass("Year 2 C morning")).toEqual({ level: 2, section: "C", shift: "morning" });
     expect(readClass("4")).toEqual({ level: 4, section: null, shift: null });
+    // Secondary levels 9+ (Roshan, 1 Dec: 9A failed to import).
+    expect(readClass("9A")).toEqual({ level: 9, section: "A", shift: null });
+    expect(readClass("10B")).toEqual({ level: 10, section: "B", shift: null });
+    expect(readClass("12e A")).toEqual({ level: 12, section: "A", shift: null });
   });
   const cls = (id: string, level: number, section: string, shift: "morning" | "afternoon" = "morning", academicYearId = "y1") => ({ id, level, section, shift, academicYearId, voidedAt: null });
   const classes = [cls("c1a", 1, "A"), cls("c1b", 1, "B"), cls("c2a-m", 2, "A"), cls("c2a-pm", 2, "A", "afternoon"), cls("c3a", 3, "A"), cls("old", 4, "A", "morning", "y0")];
