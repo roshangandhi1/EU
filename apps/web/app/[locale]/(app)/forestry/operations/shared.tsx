@@ -20,8 +20,9 @@ import { NoAccess } from "@/components/no-access";
 import { submitWeekAction, signOffWeekAction, reopenWeekAction } from "./actions";
 import { ConfirmButton, SubmitButton } from "@/components/ui";
 import s from "@/components/ui/ui.module.css";
+import { PrintButton } from "@/components/print-button";
 
-export type Tab = "report" | "daily" | "entries" | "hse" | "comments" | "setup";
+export type Tab = "report" | "daily" | "entries" | "hse" | "comments" | "trends" | "setup";
 export type SP = Promise<{ week?: string; ok?: string; error?: string; reason?: string; section?: string }>;
 
 export interface OpsPage {
@@ -84,7 +85,7 @@ export const pct = (p: number | null, locale: Locale) => (p == null ? "—" : `$
 export const withWeek = (base: string, week: string, extra: Record<string, string> = {}) => `${base}?${new URLSearchParams({ week, ...extra })}`;
 
 /** Page header: title, week navigation, status and the submit / sign-off buttons, then tabs. */
-export function OpsHeader({ p, tab }: { p: OpsPage; tab: Tab }) {
+export function OpsHeader({ p, tab, weekbar = true }: { p: OpsPage; tab: Tab; weekbar?: boolean }) {
   const { locale, week, data, can, base } = p;
   const L = T(locale);
   const thisMonday = weekStartOf(todayDrc());
@@ -95,6 +96,7 @@ export function OpsHeader({ p, tab }: { p: OpsPage; tab: Tab }) {
     { key: "entries", href: `${base}/entries`, label: L("tab.entries") },
     { key: "hse", href: `${base}/hse`, label: L("tab.hse") },
     { key: "comments", href: `${base}/comments`, label: L("tab.narrative") },
+    { key: "trends", href: `${base}/trends`, label: L("tab.trends") },
     ...(can.setup ? [{ key: "setup" as Tab, href: `${base}/setup`, label: L("tab.setup") }] : []),
   ];
   const daysLogged = new Set(data.entries.map((e) => e.workDate).filter((d) => d < addDays(week, 6))).size;
@@ -108,7 +110,7 @@ export function OpsHeader({ p, tab }: { p: OpsPage; tab: Tab }) {
         title={L("title")}
         subtitle={L("subtitle")}
       />
-      <div className="ops-weekbar">
+      {weekbar && <div className="ops-weekbar">
         <div className="ops-weeknav">
           <Link className="icon-btn" href={withWeek(tabs.find((x) => x.key === tab)!.href, addDays(week, -7))} aria-label={L("week.prev")} title={L("week.prev")}><Icon name="back" size={18} /></Link>
           <div>
@@ -122,6 +124,9 @@ export function OpsHeader({ p, tab }: { p: OpsPage; tab: Tab }) {
           {!signed && data.week.submittedAt && <span className="muted small">{L("submitted_on", { date: fmtDate(data.week.submittedAt, locale) })}{data.week.submittedBy ? ` · ${p.names.get(data.week.submittedBy) ?? ""}` : ""}</span>}
         </div>
         <div className="ops-weekactions">
+          <a className="btn ghost sm no-print" href={`/api/forestry/ops/export?${new URLSearchParams({ week, locale })}`} title={L("export.excel_hint")} download><Icon name="download" size={15} />{L("export.excel")}</a>
+          <a className="btn ghost sm no-print" href={`/api/forestry/ops/export?${new URLSearchParams({ format: "csv", from: week, to: addDays(week, 6), locale })}`} title={L("export.csv_hint")} download><Icon name="download" size={15} />{L("export.csv")}</a>
+          {tab === "report" && <PrintButton label={L("export.print")} className="btn ghost sm no-print" />}
           {status === "draft" && can.submit && !can.signoff && (
             <form action={submitWeekAction}>{hidden}<SubmitButton icon="check" pending={L("saving")}>{L("action.submit")}</SubmitButton></form>
           )}
@@ -135,10 +140,10 @@ export function OpsHeader({ p, tab }: { p: OpsPage; tab: Tab }) {
             <form action={reopenWeekAction}>{hidden}<SubmitButton variant="secondary" icon="undo">{L("action.reopen")}</SubmitButton></form>
           )}
         </div>
-      </div>
-      {data.changedSinceSignOff && <Notice tone="warning">{L("changed_since")}</Notice>}
+      </div>}
+      {weekbar && data.changedSinceSignOff && <Notice tone="warning">{L("changed_since")}</Notice>}
       <Flash p={p} />
-      <nav className={s.tabs}>
+      <nav className={`${s.tabs} no-print`}>
         {tabs.map((x) => (
           <Link key={x.key} href={withWeek(x.href, week)} className={[s.tab, x.key === tab && s.tabActive].filter(Boolean).join(" ")} aria-current={x.key === tab ? "page" : undefined}>{x.label}</Link>
         ))}

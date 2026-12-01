@@ -39,6 +39,8 @@ export function WorkForm({ session, activities, species, plots, entry, day, onDo
   const [quantity, setQuantity] = useState(show(entry?.quantity, locale));
   const [workers, setWorkers] = useState(show(entry?.workers, locale));
   const [mandays, setMandays] = useState(show(entry?.mandays, locale));
+  // Person-days only matter when people worked part days; otherwise they equal the head count.
+  const [partDays, setPartDays] = useState(entry?.mandays != null && entry.mandays !== entry.workers);
   const [method, setMethod] = useState<"mechanical" | "chemical">(entry?.method ?? "mechanical");
   const [note, setNote] = useState(entry?.note ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,7 +81,7 @@ export function WorkForm({ session, activities, species, plots, entry, day, onDo
     if (saving) return;
     setError(null);
     const errs: Record<string, string> = {};
-    const q = parse(quantity), w = parse(workers), m = parse(mandays);
+    const q = parse(quantity), w = parse(workers), m = partDays ? parse(mandays) : null;
     if (a.location === "plot" && !plot) errs.plot = t("forestry.ops.m.need_plot");
     if (q === undefined) errs.quantity = t("forestry.ops.m.need_number");
     if (w === undefined || (w != null && !Number.isInteger(w))) errs.workers = t("forestry.ops.m.need_number");
@@ -154,11 +156,16 @@ export function WorkForm({ session, activities, species, plots, entry, day, onDo
         {a.unit !== "none" && (
           <Field label={t("forestry.ops.m.quantity", { unit })} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" suffix={unit} error={errors.quantity} big />
         )}
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ flex: 1 }}><Field label={t("forestry.ops.m.workers")} value={workers} onChangeText={setWorkers} keyboardType="number-pad" error={errors.workers} big /></View>
-          <View style={{ flex: 1 }}><Field label={t("forestry.ops.m.mandays")} value={mandays} onChangeText={setMandays} keyboardType="decimal-pad" error={errors.mandays} big /></View>
-        </View>
-        <Txt variant="small" tone="muted">{t("forestry.ops.m.mandays_hint")}</Txt>
+        <Field label={t("forestry.ops.m.workers")} value={workers} onChangeText={setWorkers} keyboardType="number-pad" error={errors.workers} big />
+        {partDays ? (
+          <>
+            <Field label={t("forestry.ops.m.mandays")} value={mandays} onChangeText={setMandays} keyboardType="decimal-pad" error={errors.mandays} big />
+            <Txt variant="small" tone="muted">{t("forestry.ops.m.mandays_hint")}</Txt>
+            <Button kind="ghost" label={t("forestry.ops.m.full_days")} onPress={() => { setPartDays(false); setMandays(""); }} />
+          </>
+        ) : (
+          <Button kind="ghost" icon="plus" label={t("forestry.ops.m.part_days")} onPress={() => setPartDays(true)} />
+        )}
       </Card>
       {a.asksMethod && (
         <Section title={t("forestry.ops.m.method")} hint={a.section === "bamboo" ? t("forestry.ops.m.bamboo_mechanical") : undefined}>
