@@ -886,3 +886,11 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .archived .grid td:last-child { text-align: right; }
 .row-tools { display: inline-flex; align-items: center; gap: 4px; }
 .edit-dialog { width: min(760px, calc(100vw - 32px)); }
+
+/* Admin > Settings: role x permission grid */
+.perm-scroll { overflow-x: auto; }
+.perm-grid th.center, .perm-grid td.center { text-align: center; }
+.perm-grid th.center { white-space: normal; min-width: 92px; line-height: 1.25; }
+.perm-grid td:first-child { min-width: 240px; }
+.perm-grid input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gc-green, #1f5c3a); cursor: pointer; }
+.perm-grid tbody tr { cursor: default; }

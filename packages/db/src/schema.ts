@@ -307,3 +307,14 @@ export const programmeOutcomes = pgTable("programme_outcomes", {
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Programme-wide settings the system administrator changes on Admin > Settings, one JSON value per
+ * key: e.g. "role_permissions" (which roles hold each configurable action), "auth.show_password".
+ */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -20,6 +20,7 @@ export interface NavAccess {
   periods: boolean;
   templates: boolean;
   demo: boolean;
+  settings: boolean;
 }
 
 /**
@@ -27,7 +28,7 @@ export interface NavAccess {
  * school administrators, so this checks the roles behind it rather than one site.
  */
 export function readsSchools(me: Principal): boolean {
-  const roles = permissions.get("school.read")?.roles ?? [];
+  const roles = permissions.rolesFor("school.read");
   return me.user.assignments.some(
     (a) => roles.includes(a.role) && (a.scope.type === "global" || ("stream" in a.scope && a.scope.stream === "schools")),
   );
@@ -51,5 +52,6 @@ export function navAccess(me: Principal): NavAccess {
     periods: permissions.can(me.user, "periods.manage", P),
     templates: permissions.can(me.user, "boreholes.template.write", { stream: "boreholes" }),
     demo: permissions.can(me.user, "sites.manage", P),
+    settings: permissions.can(me.user, "platform.admin", P),
   };
 }

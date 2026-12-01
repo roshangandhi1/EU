@@ -65,3 +65,28 @@ describe("i18n", () => {
     expect(t("fr", "missing.key")).toBe("missing.key");
   });
 });
+
+describe("role overrides", () => {
+  const reg = () => new PermissionRegistry().register({
+    "x.fixed": { stream: "schools", roles: ["system_admin"] },
+    "x.conf": { stream: "schools", roles: ["headteacher"], configurable: true },
+  });
+  const head = { id: "u", assignments: [{ role: "headteacher" as const, scope: { type: "site" as const, siteId: "s1", stream: "schools" as const } }] };
+  const sadmin = { id: "v", assignments: [{ role: "school_admin" as const, scope: { type: "site" as const, siteId: "s1", stream: "schools" as const } }] };
+  it("uses the default roles until overridden", () => {
+    const r = reg();
+    expect(r.can(head, "x.conf", { stream: "schools", siteId: "s1" })).toBe(true);
+    expect(r.can(sadmin, "x.conf", { stream: "schools", siteId: "s1" })).toBe(false);
+  });
+  it("an override replaces the roles of a configurable action", () => {
+    const r = reg().setOverrides({ "x.conf": ["school_admin"] });
+    expect(r.can(head, "x.conf", { stream: "schools", siteId: "s1" })).toBe(false);
+    expect(r.can(sadmin, "x.conf", { stream: "schools", siteId: "s1" })).toBe(true);
+    expect(r.effective()).toEqual({ "x.conf": ["school_admin"] });
+  });
+  it("ignores overrides of fixed actions and unknown roles", () => {
+    const r = reg().setOverrides({ "x.fixed": ["headteacher"], "x.conf": ["headteacher", "wizard" as never] });
+    expect(r.can(head, "x.fixed", { stream: "schools", siteId: "s1" })).toBe(false);
+    expect(r.rolesFor("x.conf")).toEqual(["headteacher"]);
+  });
+});
