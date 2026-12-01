@@ -86,6 +86,9 @@ export const plantingEvents = pgTable("forestry_planting_events", {
   areaPlantedHa: doublePrecision("area_planted_ha"),
   spacingM: text("spacing_m"), // e.g. "5x5"
   team: text("team"),
+  /** People on the job and person-days (LU): feed the weekly forestry report, so planting is logged once. */
+  workers: integer("workers"),
+  mandays: doublePrecision("mandays"),
   photos: jsonb("photos").$type<string[]>().notNull().default([]), // platform file ids
   notes: text("notes"),
 }, (t) => [index("forestry_planting_site_idx").on(t.scopeId, t.plantedOn)]);

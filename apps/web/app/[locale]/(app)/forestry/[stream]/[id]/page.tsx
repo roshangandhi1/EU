@@ -38,15 +38,15 @@ function Thumbs({ ids }: { ids: string[] }) {
   return <span className="thumbs">{ids.map((id) => <a key={id} href={`/api/files/${id}`} target="_blank" rel="noreferrer"><img src={`/api/files/${id}`} alt="" loading="lazy" /></a>)}</span>;
 }
 
-type PlantingDefaults = { plantedOn: string; counts: Record<string, number>; gap: boolean; team: string; notes: string; areaHa?: number | null };
+type PlantingDefaults = { plantedOn: string; counts: Record<string, number>; gap: boolean; team: string; notes: string; areaHa?: number | null; workers?: number | null; mandays?: number | null };
 
 /**
  * The planting fields, shared by "Log a planting" and "Edit planting": one figure per species, like
  * the phone's lines. Bamboo asks for plants per hectare (the total follows from the plot's area) and
  * has no replacement planting (Roshan, 1 Dec 2026); miombo asks for plants counted.
  */
-function PlantingFields({ fo, f, today, species, v, k, perHa, areaHa, replacement, locale }: {
-  fo: (k: string, v?: Record<string, string | number>) => string; f: (k: string) => string; today: string; species: SpeciesOption[]; v: PlantingDefaults; k: string;
+function PlantingFields({ fo, f, ops, today, species, v, k, perHa, areaHa, replacement, locale }: {
+  fo: (k: string, v?: Record<string, string | number>) => string; f: (k: string) => string; ops: (k: string) => string; today: string; species: SpeciesOption[]; v: PlantingDefaults; k: string;
   perHa: boolean; areaHa: number; replacement: boolean; locale: Locale;
 }) {
   return (
@@ -72,8 +72,10 @@ function PlantingFields({ fo, f, today, species, v, k, perHa, areaHa, replacemen
           <input name={`count:${x.key}`} inputMode="numeric" pattern="[0-9 ]*" defaultValue={v.counts[x.key] ?? ""} />
         </Field>
       ))}
+      <Field span={4} label={ops("col.workers")} optional={f("optional")}><input name="workers" inputMode="numeric" pattern="[0-9]*" defaultValue={v.workers ?? ""} /></Field>
+      <Field span={4} label={ops("col.mandays")} optional={f("optional")} hint={ops("entries.mandays_hint")}><input name="mandays" inputMode="decimal" defaultValue={v.mandays != null && v.mandays !== v.workers ? v.mandays : ""} /></Field>
       <Field span={4} label={fo("pl.team")} optional={f("optional")}><input name="team" maxLength={200} defaultValue={v.team} /></Field>
-      <Field span={8} label={fo("pl.notes")} optional={f("optional")}><input name="notes" maxLength={1000} defaultValue={v.notes} /></Field>
+      <Field span={12} label={fo("pl.notes")} optional={f("optional")}><input name="notes" maxLength={1000} defaultValue={v.notes} /></Field>
     </Fields>
   );
 }
@@ -194,6 +196,7 @@ export default async function PlotPage({ params, searchParams }: {
               { key: "species", header: fo("planting.species"), render: (e) => <>{e.lines.map((ln, i) => <div key={i}><i>{sp2(ln.species)}</i> · {typeof ln.perHa === "number" ? fo("pl.n_per_ha", { n: fmtNum(ln.perHa, locale) }) : fmtNum(Number(ln.count ?? 0), locale)}</div>)}
                 {perHaEntry && e.areaPlantedHa != null && <div className="muted small">{fo("pl.on_ha", { ha: fmtNum(plantedArea(area, e.areaPlantedHa), locale, 2) })}</div>}</> },
               { key: "count", header: fo("planting.count"), numeric: true, render: (e) => <strong>{fmtNum(Math.round(plantsOfEvent(e, area)), locale)}</strong> },
+              { key: "md", header: ops("col.mandays"), numeric: true, render: (e) => (e.mandays ?? e.workers) == null ? <span className="muted">—</span> : fmtNum(e.mandays ?? e.workers ?? 0, locale, 1) },
               { key: "by", header: fo("m.team"), render: (e) => e.team || e.by },
               { key: "photos", header: fo("detail.photos"), render: (e) => <Thumbs ids={e.photos} /> },
               ...(canPlant ? [{ key: "act", header: "", render: (e: (typeof d.plantings)[number]) => (
@@ -201,8 +204,8 @@ export default async function PlotPage({ params, searchParams }: {
                   <ModalEdit label={fo("pl.edit")} close={f("close")}>
                     <form action={editPlantingAction}>
                       <input type="hidden" name="locale" value={locale} /><input type="hidden" name="stream" value={s} /><input type="hidden" name="siteId" value={id} /><input type="hidden" name="plantingId" value={e.id} />
-                      <PlantingFields fo={fo} f={f} today={today} species={d.settings.speciesList} k={e.id} perHa={perHaEntry} areaHa={area} replacement={rules.replacement} locale={locale}
-                        v={{ plantedOn: e.plantedOn, counts: Object.fromEntries(e.lines.map((ln) => [ln.species, asEntered(ln)])), gap: e.isGapFilling, team: e.team ?? "", notes: e.notes ?? "", areaHa: e.areaPlantedHa }} />
+                      <PlantingFields fo={fo} f={f} ops={ops} today={today} species={d.settings.speciesList} k={e.id} perHa={perHaEntry} areaHa={area} replacement={rules.replacement} locale={locale}
+                        v={{ plantedOn: e.plantedOn, counts: Object.fromEntries(e.lines.map((ln) => [ln.species, asEntered(ln)])), gap: e.isGapFilling, team: e.team ?? "", notes: e.notes ?? "", areaHa: e.areaPlantedHa, workers: e.workers, mandays: e.mandays }} />
                       <FormFooter><SubmitButton icon="check" pending={f("saving")}>{fo("pl.save")}</SubmitButton></FormFooter>
                     </form>
                   </ModalEdit>
@@ -219,7 +222,7 @@ export default async function PlotPage({ params, searchParams }: {
               <p className="muted small" style={{ marginTop: 0 }}>{fo("pl.intro")}{r.outcome === "missing_evidence" ? ` ${fo("pl.photo_note")}` : ""}</p>
               <form action={addPlantingAction}>
                 <input type="hidden" name="locale" value={locale} /><input type="hidden" name="stream" value={s} /><input type="hidden" name="siteId" value={id} />
-                <PlantingFields fo={fo} f={f} today={today} species={d.settings.speciesList} k="new" perHa={perHaEntry} areaHa={area} replacement={rules.replacement} locale={locale}
+                <PlantingFields fo={fo} f={f} ops={ops} today={today} species={d.settings.speciesList} k="new" perHa={perHaEntry} areaHa={area} replacement={rules.replacement} locale={locale}
                   v={{ plantedOn: today, counts: {}, gap: rules.replacement && d.plantings.length > 0, team: "", notes: "" }} />
                 <FormFooter><SubmitButton icon="check" pending={f("saving")}>{fo("pl.save")}</SubmitButton></FormFooter>
               </form>

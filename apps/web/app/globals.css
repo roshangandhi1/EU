@@ -1004,3 +1004,4 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .map-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 [data-stream="forestry"] { --accent: var(--accent-bamboo); }
+.ops-note { margin: 0; padding: 0 20px 16px; }

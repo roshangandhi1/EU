@@ -7,7 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { inArray } from "drizzle-orm";
 import { isLocale, t, type Locale } from "@eu/core/i18n";
 import { users } from "@eu/db";
-import { addDays, OPS, weekStartOf, isMonday, type OpsActivity } from "@eu/forestry";
+import { addDays, OPS, plantingIdOf, weekStartOf, isMonday, type OpsActivity } from "@eu/forestry";
 import { latestWeekWithWork, loadOpsWeek, type OpsWeekData } from "@eu/forestry/server";
 import { currentPrincipal } from "@/lib/session";
 import { db } from "@/lib/http";
@@ -83,6 +83,13 @@ export function qty(n: number | null | undefined, unit: string, locale: Locale):
 export const pct = (p: number | null, locale: Locale) => (p == null ? "—" : `${fmtNum(p * 100, locale, 0)} %`.replace(locale === "en" ? " %" : "%", "%"));
 
 export const withWeek = (base: string, week: string, extra: Record<string, string> = {}) => `${base}?${new URLSearchParams({ week, ...extra })}`;
+
+/** Planting entries come from the plot's planting record: they open the plot, not the work-log form. */
+export function plantingHref(e: { id?: string; plotSiteId?: string | null }, plots: { siteId: string; stream: string }[], locale: string): string | null {
+  if (!e.id || !plantingIdOf(e.id) || !e.plotSiteId) return null;
+  const stream = plots.find((p) => p.siteId === e.plotSiteId)?.stream;
+  return stream ? `/${locale}/forestry/${stream}/${e.plotSiteId}#planting` : null;
+}
 
 /** Page header: title, week navigation, status and the submit / sign-off buttons, then tabs. */
 export function OpsHeader({ p, tab, weekbar = true }: { p: OpsPage; tab: Tab; weekbar?: boolean }) {
