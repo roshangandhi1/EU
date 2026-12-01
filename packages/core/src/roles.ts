@@ -9,7 +9,7 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
-export const STREAMS = ["platform", "schools", "bamboo", "miombo", "boreholes"] as const;
+export const STREAMS = ["platform", "schools", "bamboo", "miombo", "boreholes", "forestry"] as const;
 export type Stream = (typeof STREAMS)[number];
 
 /** Where a role assignment applies. */
