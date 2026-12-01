@@ -1,1 +1,0 @@
-ALTER TABLE "forestry_planting_events" ADD COLUMN "area_planted_ha" double precision;

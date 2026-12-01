@@ -148,13 +148,6 @@
       "when": 1796115364648,
       "tag": "0020_forestry_drop_samples_per_ha",
       "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "7",
-      "when": 1796116893967,
-      "tag": "0021_forestry_area_planted",
-      "breakpoints": true
     }
   ]
 }
