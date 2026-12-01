@@ -52,7 +52,11 @@ export const boundaryApprovalSchema = z.object({
 
 export const plantingEventSchema = z.object({
   plantedOn: isoDate,
-  lines: z.array(z.object({ species: z.string().min(1), count: count.min(1), batchId: uuid.optional() })).min(1),
+  // A line gives plants per hectare (bamboo) or a plant count (miombo, older bamboo records), not both.
+  lines: z.array(
+    z.object({ species: z.string().min(1), count: count.min(1).optional(), perHa: z.number().int().min(1).max(100_000).optional(), batchId: uuid.optional() })
+      .refine((l) => (l.count === undefined) !== (l.perHa === undefined), { message: "count_or_per_ha" }),
+  ).min(1),
   isGapFilling: z.boolean().default(false),
   spacingM: z.string().max(20).nullable().optional(),
   team: z.string().max(200).nullable().optional(),

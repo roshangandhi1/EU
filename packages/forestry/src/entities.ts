@@ -5,13 +5,14 @@ import { fa, FORESTRY_STREAMS, type ForestryStream } from "./actions";
 import { z } from "zod";
 import { opsEntities } from "./ops/entities";
 
-const settingsSchema = z.object({
+export const settingsSchema = z.object({
+  stream: v.stream,
   densityRulePerHa: z.number().int().positive().max(100_000),
   sampleRadiusM: z.number().positive().max(1000),
-  samplesPerHa: z.number().positive().max(1000),
+  haPerSamplePoint: z.number().positive().max(10_000),
   minSamplesPerPlot: z.number().int().positive().max(10_000),
   maxSamplesPerPlot: z.number().int().positive().max(10_000),
-  speciesList: z.array(z.object({ key: z.string(), latin: z.string(), en: z.string().optional(), fr: z.string().optional() })),
+  speciesList: z.array(z.object({ key: z.string().min(1).max(80), latin: z.string().min(1).max(120), en: z.string().max(80).optional(), fr: z.string().max(80).optional(), native: z.boolean().optional() })).min(1).max(100),
 });
 const imagerySchema = z.object({
   name: z.string().min(1),
@@ -63,7 +64,8 @@ function forStream(s: ForestryStream) {
     defineEntity({ name: `${s}.imagery`, stream: s, table: t.imageryLayers, schema: imagerySchema, policy: "server_authoritative",
       actions: { read, write: fa(s, "imagery.manage"), configure: fa(s, "imagery.manage") }, label: L("imagery layer", "couche d'imagerie") }),
     defineEntity({ name: `${s}.settings`, stream: s, table: t.forestrySettings, schema: settingsSchema, policy: "server_authoritative",
-      actions: { read, write: fa(s, "settings.write"), configure: fa(s, "settings.write") }, label: L("settings", "paramètres") }),
+      actions: { read, write: fa(s, "settings.write"), configure: fa(s, "settings.write") }, label: L("settings", "paramètres"),
+      validate: async (_ctx, change) => ("stream" in change.fields && change.fields.stream !== s ? "stream_immutable" : undefined) }),
   ];
 }
 

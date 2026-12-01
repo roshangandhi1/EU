@@ -2,7 +2,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { files, users } from "@eu/db";
 import { boundaryApprovals, monitoringVisits, plantingEvents, plotBoundaries, plots } from "@eu/forestry/db/schema";
-import { areaHa, estimateStocking, evaluatePlot, type ForestryStream, type PlotInput, type PlotResult, type StockingEstimate } from "@eu/forestry";
+import { areaHa, estimateStocking, evaluatePlot, plantingRules, plantsOnLine, type ForestryStream, type PlantingLine, type PlotInput, type PlotResult, type StockingEstimate } from "@eu/forestry";
 import { loadSettings, loadStream, photoUploads, rulesFrom, type StreamSettings } from "@eu/forestry/server";
 import type { MultiPolygon } from "geojson";
 import { db } from "./http";
@@ -13,25 +13,32 @@ type AnyDb = any;
 export interface PlotExtras {
   /** First (non-replacement) planting date. */
   plantedOn: string | null;
-  /** Every live plant planted, replacement included (it counts toward density). */
+  /**
+   * Every live plant planted, replacement included (it counts toward density). Bamboo lines given
+   * per hectare count as per-ha x the plot's area (rounded for display only).
+   */
   plants: number;
+  /** Miombo only: bamboo no longer records replacement planting (1 Dec 2026). */
   replacementPlants: number;
   /** Latest monitoring visit with sample counts. */
   survivalPct: number | null;
   survivalOn: string | null;
 }
 
-/** Planting totals and latest survival for one plot, from the same inputs the indicator uses. */
-export function plotExtras(p: Pick<PlotInput, "plantings" | "visits">): PlotExtras {
+/**
+ * Planting totals and latest survival for one plot, from the same inputs the indicator uses.
+ * `areaHa`: the plot's area (boundary in force, else the latest boundary) for per-hectare lines.
+ */
+export function plotExtras(p: Pick<PlotInput, "plantings" | "visits" | "stream">, areaHa: number): PlotExtras {
   const live = p.plantings.filter((e) => !e.voidedAt);
-  const count = (es: typeof live) => es.reduce((n, e) => n + e.lines.reduce((m, l) => m + (l.count || 0), 0), 0);
+  const count = (es: typeof live) => Math.round(es.reduce((n, e) => n + e.lines.reduce((m, l) => m + plantsOnLine(l, areaHa), 0), 0));
   const first = live.filter((e) => !e.isGapFilling).map((e) => e.plantedOn).sort()[0] ?? live.map((e) => e.plantedOn).sort()[0] ?? null;
   const sampled = p.visits.filter((v) => !v.voidedAt && v.samples.length > 0).sort((a, b) => (a.visitedOn < b.visitedOn ? 1 : -1))[0];
   const est = sampled ? estimateStocking(sampled.samples) : null;
   return {
     plantedOn: first,
     plants: count(live),
-    replacementPlants: count(live.filter((e) => e.isGapFilling)),
+    replacementPlants: plantingRules[p.stream].replacement ? count(live.filter((e) => e.isGapFilling)) : 0,
     survivalPct: est?.survivalPct?.value ?? null,
     survivalOn: sampled?.visitedOn ?? null,
   };
@@ -47,7 +54,7 @@ export interface PlotDetail {
   latest: { id: string; geom: MultiPolygon; source: string; recordedAt: Date; areaHa: number } | null;
   latestApproved: boolean;
   approval: { effectiveFrom: string; checkedAgainst: string | null; boundaryId: string } | null;
-  plantings: { id: string; plantedOn: string; isGapFilling: boolean; lines: { species: string; count: number }[]; team: string | null; notes: string | null; by: string; photos: string[] }[];
+  plantings: { id: string; plantedOn: string; isGapFilling: boolean; lines: PlantingLine[]; team: string | null; notes: string | null; by: string; photos: string[] }[];
   visits: { id: string; visitedOn: string; by: string; estimate: StockingEstimate | null; threats: string[]; meanHeightCm: number | null; photos: string[] }[];
 }
 
@@ -81,7 +88,7 @@ export async function loadPlotDetail(stream: ForestryStream, siteId: string, asA
 
   return {
     stream, plot, result, settings,
-    extras: plotExtras(input),
+    extras: plotExtras(input, result.areaHa || (latestRow ? areaHa(latestRow.geom) : 0)),
     latest: latestRow ? { id: latestRow.id, geom: latestRow.geom, source: latestRow.source, recordedAt: latestRow.deviceTime, areaHa: areaHa(latestRow.geom) } : null,
     latestApproved: latestRow ? approvals.some((a: any) => a.boundaryId === latestRow.id) : false,
     approval: approval ? { effectiveFrom: approval.effectiveFrom, checkedAgainst: approval.checkedAgainst ?? null, boundaryId: approval.boundaryId } : null,

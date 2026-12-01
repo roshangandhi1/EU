@@ -138,8 +138,22 @@
     {
       "idx": 19,
       "version": "7",
-      "when": 1796115403763,
-      "tag": "0019_forestry_ops",
+      "when": 1796115363467,
+      "tag": "0019_forestry_sampling_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796115364648,
+      "tag": "0020_forestry_drop_samples_per_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796116502876,
+      "tag": "0021_forestry_ops",
       "breakpoints": true
     }
   ]

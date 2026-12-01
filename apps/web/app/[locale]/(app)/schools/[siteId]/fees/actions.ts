@@ -1,7 +1,12 @@
 "use server";
 import { checkReceiptNumber, insertMutation, nextReceiptCode, payment as paymentSchema, receiptLabel, voidMutation } from "@eu/schools";
 import { revalidatePath } from "next/cache";
+import { handlePush } from "@eu/sync/server";
+import { t } from "@eu/core/i18n";
 import { back, can, firstRejection, int, newId, push, schoolFor, signedIn, str, today } from "@/lib/schools";
+import { db } from "@/lib/http";
+import { fmtDate } from "../format";
+import { entities, permissions } from "@/lib/registry";
 
 export async function recordPayment(fd: FormData) {
   const { me, locale } = await signedIn(str(fd, "locale"));
@@ -74,4 +79,38 @@ export async function correctPayment(fd: FormData) {
     ok: "corrected", num: receiptLabel(pay!), studentId: pay!.studentId, amount: String(pay!.amount),
     receiptNumber: pay!.receiptNumber === null ? "" : String(pay!.receiptNumber), paidOn: pay!.paidOn, items: pay!.feeItemIds.join(","),
   });
+}
+
+/**
+ * Corrects a payment's date (S10, "payment.redate"). Payments are never edited: the original is
+ * cancelled with "Date corrected from … to …" and an exact copy is recorded with the new date, the
+ * same receipt numbers and correctsId pointing back, so the original date stays in the history.
+ * Cancelling here needs only payment.redate (not payment.void): the copy replaces it in the same push.
+ */
+export async function redatePayment(fd: FormData) {
+  const { me, locale } = await signedIn(str(fd, "locale"));
+  const siteId = str(fd, "siteId");
+  const back2 = str(fd, "back");
+  const path = back2.startsWith(`/${locale}/schools/${siteId}/`) ? back2 : `/${locale}/schools/${siteId}/fees`;
+  if (!can(me, "payment.redate", siteId)) back(path, { error: "forbidden" });
+  const d = await schoolFor(me, siteId);
+  const pay = d.payments.find((p) => p.id === str(fd, "paymentId") && !p.voidedAt);
+  const to = str(fd, "paidOn");
+  if (!pay) back(path, { error: "already_voided" });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) back(path, { error: "invalid" });
+  if (to === pay!.paidOn) back(path, { error: "redate_same" });
+  if (to > today()) back(path, { error: "redate_future" });
+  const reason = t(locale, "schools.fb.redateReason", { from: fmtDate(pay!.paidOn, locale), to: fmtDate(to, locale) });
+  const copy = {
+    studentId: pay!.studentId, paidOn: to, amount: pay!.amount, receiptNumber: pay!.receiptNumber, receiptCode: pay!.receiptCode ?? null,
+    feeItemIds: [...pay!.feeItemIds], correctsId: pay!.id,
+  };
+  const asRedater = { can: (u: Parameters<typeof permissions.can>[0], action: string, target: Parameters<typeof permissions.can>[2]) => permissions.can(u, action === "payment.void" ? "payment.redate" : action, target) };
+  const res = await handlePush(
+    { db: db(), user: me.user, deviceId: me.deviceId ?? `web:${me.user.id}`, permissions: asRedater as unknown as typeof permissions, entities },
+    { deviceNow: new Date().toISOString(), mutations: [voidMutation("school.payment", siteId, pay!.id, reason, newId()), insertMutation("school.payment", siteId, copy, { mutationId: newId(), recordId: newId() })] },
+  );
+  revalidatePath(`/${locale}/schools/${siteId}`, "layout");
+  const bad = firstRejection(res.results);
+  back(path, bad ? { error: bad } : { ok: "redated" });
 }

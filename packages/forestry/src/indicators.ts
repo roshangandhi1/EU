@@ -10,7 +10,7 @@
  *   before but received after are returned in `lateSynced` and join only after admin review.
  */
 import type { MultiPolygon } from "geojson";
-import type { PlantingLine, SamplePlot } from "./types";
+import { plantsOnLine, type PlantingLine, type SamplePlot } from "./types";
 import { estimateStocking, type Estimate } from "./sampling";
 
 export type CountingMode = "captured" | "evidence";
@@ -39,7 +39,10 @@ export interface IndicatorRules {
   densityRulePerHa: number;
   /** Miombo: only these species count as native. Bamboo: ignored. */
   isNative?: (species: string) => boolean;
-  /** Replacement planting adds to "planted per ha" unless false. Default true (Roshan, 2026-11-25). */
+  /**
+   * Replacement planting adds to "planted per ha" unless false. Default true (Roshan, 2026-11-25).
+   * Bamboo no longer records replacement planting (1 Dec 2026); its older replacement records still count.
+   */
   countGapFilling?: boolean;
   /** Evidence needed for a hectare to count: at least one dated photo. Default true. */
   requirePhoto?: boolean;
@@ -126,13 +129,14 @@ export function evaluatePlot(p: PlotInput, asAt: string, mode: CountingMode, rul
   const visits = p.visits.filter((v) => v.visitedOn <= asAt && keep(v));
   const native = rules.isNative ?? (() => true);
 
+  const area = b?.areaHa ?? 0;
+  // Bamboo lines given per hectare become plants over the boundary in force (P1, 1 Dec 2026).
   const planted = plantings
     .filter((e) => (rules.countGapFilling ?? true) || !e.isGapFilling)
     .flatMap((e) => e.lines)
     .filter((l) => p.stream === "bamboo" || native(l.species))
-    .reduce((s, l) => s + l.count, 0);
+    .reduce((s, l) => s + plantsOnLine(l, area), 0);
 
-  const area = b?.areaHa ?? 0;
   const perHa = area > 0 ? planted / area : 0;
   // The indicator uses the contract rule only; a plot's own target density is operational, not a payment test.
   const threshold = rules.densityRulePerHa;

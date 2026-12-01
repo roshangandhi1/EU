@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { addFlowTest, deleteFlowTest, editFlowTest, loadBoreholes, saveSettings, updateBorehole } from "@eu/boreholes/server";
 import { visits } from "@eu/boreholes/db/schema";
 import { computeIndicator } from "@eu/forestry";
-import { addPlanting, deletePlanting, editPlanting, loadSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
+import { addPlanting, deletePlanting, editPlanting, loadSettings, saveStreamSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
 import { plantingEvents } from "@eu/forestry/db/schema";
 import { schoolsIndicators } from "@eu/schools";
 import { loadDemo } from "../lib/demo";
@@ -146,16 +146,18 @@ describe("planting on the web (item 6)", () => {
     for (const stream of ["bamboo", "miombo"] as const) {
       const plot = await demoSite("plot", stream);
       const species = (await loadSettings(db, stream)).speciesList[0]!.key;
-      const plants = async () => (await loadStream(db, stream)).inputs.find((i) => i.siteId === plot.id)!.plantings.filter((e) => !e.voidedAt).reduce((n, e) => n + e.lines.reduce((m, l) => m + l.count, 0), 0);
+      // Bamboo records plants per ha (x the plot's area); miombo counts plants (1 Dec 2026).
+      const line = (n: number) => (stream === "bamboo" ? { species, perHa: n } : { species, count: n });
+      const plants = async () => (await loadStream(db, stream)).inputs.find((i) => i.siteId === plot.id)!.plantings.filter((e) => !e.voidedAt).reduce((n, e) => n + e.lines.reduce((m, l) => m + (l.perHa ?? l.count ?? 0), 0), 0);
       const n0 = await plants();
-      const added = await addPlanting(admin, stream, plot.id, { plantedOn: today, lines: [{ species, count: 120 }], isGapFilling: true, team: "Équipe A" });
+      const added = await addPlanting(admin, stream, plot.id, { plantedOn: today, lines: [line(120)], isGapFilling: stream === "miombo", team: "Équipe A" });
       expect(added.ok).toBe(true);
       expect(await plants()).toBe(n0 + 120);
       // Same validation as the phone: no empty planting.
       expect((await addPlanting(admin, stream, plot.id, { plantedOn: today, lines: [], isGapFilling: false })).ok).toBe(false);
 
       await (db as any).update(plantingEvents).set({ photos: ["photo-1"] }).where(eq(plantingEvents.id, (added as any).id));
-      const edited = await editPlanting(admin, stream, plot.id, (added as any).id, { plantedOn: today, lines: [{ species, count: 80 }], isGapFilling: true });
+      const edited = await editPlanting(admin, stream, plot.id, (added as any).id, { plantedOn: today, lines: [line(80)], isGapFilling: stream === "miombo" });
       expect(edited.ok).toBe(true);
       expect(await plants()).toBe(n0 + 80);
       const [row] = await (db as any).select().from(plantingEvents).where(eq(plantingEvents.id, (edited as any).id));

@@ -20,7 +20,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const me = await currentPrincipal();
   if (!me) redirect(`/${locale}/login`);
   const u = (k: string, v?: Record<string, string | number>) => t(locale, `ui.${k}`, v);
-  const ov = await loadOverview(me);
+  const ov = await loadOverview(me, locale);
   const a = ov.access;
   const today = todayDrc();
   const rows = a.dashboard ? await loadDashboard(today, "captured", today) : [];

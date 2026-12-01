@@ -13,10 +13,11 @@ export const schoolLevels = (school: Pick<School, "levels"> | null | undefined):
  * number; a level the school renamed in Setup, or one above 8 (humanités), shows its name
  * ("1re humanités A"), because "9A" means nothing to a headteacher.
  */
-export function classLabel(c: Pick<SchoolClass, "level" | "section" | "shift">, shifts: number, t: (k: string) => string, levels: readonly LevelDef[] = DEFAULT_LEVELS): string {
+export function classLabel(c: Pick<SchoolClass, "level" | "section" | "shift"> & { code?: string | null }, shifts: number, t: (k: string) => string, levels: readonly LevelDef[] = DEFAULT_LEVELS): string {
   const name = levels.find((l) => l.level === c.level)?.name;
   const standard = DEFAULT_LEVELS.find((l) => l.level === c.level)?.name;
-  const base = c.level <= 8 && (!name || name === standard) ? `${c.level}${c.section}` : `${name ?? standard ?? c.level} ${c.section}`;
+  // A class's own code from Setup ("CPPA", "1HP") is short and what the school uses: show it.
+  const base = c.code?.trim() ? c.code.trim().toUpperCase() : c.level <= 8 && (!name || name === standard) ? `${c.level}${c.section}` : `${name ?? standard ?? c.level} ${c.section}`;
   return shifts > 1 ? `${base} · ${t(`schools.shift.${c.shift}`)}` : base;
 }
 

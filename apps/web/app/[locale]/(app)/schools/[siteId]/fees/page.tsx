@@ -8,7 +8,7 @@ import { Flash, param, type SP } from "../../flash";
 import { PrintButton } from "../../print-button";
 import { classLabel, studentName } from "../labels";
 import { NotSetUp } from "../not-set-up";
-import { correctPayment, voidPayment } from "./actions";
+import { correctPayment, redatePayment, voidPayment } from "./actions";
 import { PayForm } from "./pay-form";
 import { booksOf, suggestReceipt } from "./receipts";
 
@@ -43,6 +43,7 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
   const paperRequired = d.school?.paperReceiptRequired !== false;
   const canPay = can(me, "payment.write", p.siteId);
   const canVoid = can(me, "payment.void", p.siteId);
+  const canRedate = can(me, "payment.redate", p.siteId);
   const canConfigure = can(me, "school.configure", p.siteId);
   const anyReceipt = can(me, "payment.any_receipt", p.siteId);
   const year = currentYear(d, date);
@@ -76,6 +77,31 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
       <FormFooter><SubmitButton small variant="danger" pending={saving}>{button}</SubmitButton></FormFooter>
     </form>
   );
+
+  const redateForm = (r: (typeof recent)[number]) => (
+    <form action={redatePayment}>
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="siteId" value={p.siteId} />
+      <input type="hidden" name="paymentId" value={r.id} />
+      <p style={{ margin: "0 0 4px", color: "var(--text)", fontWeight: 650 }}>{`${tr("fb.redate")} · ${receiptLabel(r)}`}</p>
+      <p style={{ margin: "0 0 10px" }}>{tr("fb.redateHint")}</p>
+      <Fields>
+        <Field span={12} label={tr("fb.newDate")}><input type="date" name="paidOn" required defaultValue={r.paidOn} max={date} /></Field>
+      </Fields>
+      <FormFooter><SubmitButton small pending={saving}>{tr("fb.redate")}</SubmitButton></FormFooter>
+    </form>
+  );
+  // A payment re-dated (S10) points back at the one it replaced: show the original date beside it.
+  const originalOf = (r: { correctsId?: string | null }) => {
+    let first: { paidOn: string } | undefined;
+    for (let cur = r.correctsId, n = 0; cur && n < 20; n++) {
+      const o = d.payments.find((x) => x.id === cur);
+      if (!o) break;
+      first = o;
+      cur = (o as { correctsId?: string | null }).correctsId;
+    }
+    return first?.paidOn;
+  };
 
   return (
     <>
@@ -163,7 +189,7 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
           rowClass={(r) => (r.voidedAt ? "voided" : undefined)}
           columns={[
             { key: "name", header: tr("fees.student"), render: (r) => { const s = students.get(r.studentId); return s ? <Link className="row-link" href={`${base}/students/${s.id}#fees`}><strong>{studentName(s)}</strong></Link> : tr("pupil.removed"); } },
-            { key: "date", header: tr("common.date"), render: (r) => fmtDate(r.paidOn, locale) },
+            { key: "date", header: tr("common.date"), render: (r) => { const o = originalOf(r); return <>{fmtDate(r.paidOn, locale)}{o && <div className="muted small">{tr("fb.originalDate", { date: fmtDate(o, locale) })}</div>}</>; } },
             { key: "receipt", header: tr("fees.receiptCode"), render: (r) => <span className="mono">{receiptLabel(r)}</span> },
             { key: "paper", header: tr("fees.paperNumber"), numeric: true, render: (r) => (r.receiptCode && r.receiptNumber !== null ? r.receiptNumber : <span className="muted">—</span>) },
             { key: "amount", header: tr("fees.amount"), numeric: true, render: (r) => (r.voidedAt ? <s>{fc(r.amount)}</s> : <strong>{fc(r.amount)}</strong>) },
@@ -172,16 +198,23 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
               header: "",
               shrink: true,
               render: (r) =>
-                r.voidedAt ? <span className="pill bad" title={r.voidReason ?? ""}>{tr("fees.voided")}{r.voidReason ? `${C}${r.voidReason}` : ""}</span> : canVoid ? (
+                r.voidedAt ? <span className="pill bad" title={r.voidReason ?? ""}>{tr("fees.voided")}{r.voidReason ? `${C}${r.voidReason}` : ""}</span> : canVoid || canRedate ? (
                   <span className="pay-row-actions">
-                    {canPay && (
+                    {canRedate && (
+                      <RowMenu label={tr("fb.redate")} icon="calendar">
+                        {redateForm(r)}
+                      </RowMenu>
+                    )}
+                    {canPay && canVoid && (
                       <RowMenu label={tr("pay.correct")} icon="wrench">
                         {voidForm(r, correctPayment, tr("pay.correctTitle", { n: receiptLabel(r) }), tr("pay.correctHint"), tr("pay.correctGo"))}
                       </RowMenu>
                     )}
-                    <RowMenu label={tr("fees.void")} icon="x" tone="danger">
-                      {voidForm(r, voidPayment, tr("ux.voidTitle", { n: receiptLabel(r) }), tr("ux.voidHint"), tr("fees.void"))}
-                    </RowMenu>
+                    {canVoid && (
+                      <RowMenu label={tr("fees.void")} icon="x" tone="danger">
+                        {voidForm(r, voidPayment, tr("ux.voidTitle", { n: receiptLabel(r) }), tr("ux.voidHint"), tr("fees.void"))}
+                      </RowMenu>
+                    )}
                   </span>
                 ) : null,
             },

@@ -5,7 +5,7 @@
  * planImport below.
  */
 import { createHash } from "node:crypto";
-import { currentYear, findLikelyDuplicates, insertMutation, nextStudentNumber, student as studentSchema, type SchoolData } from "@eu/schools";
+import { classCodeOf, currentYear, findLikelyDuplicates, insertMutation, nextStudentNumber, plainCode, student as studentSchema, type SchoolData } from "@eu/schools";
 import type { Mutation } from "@eu/sync";
 
 export { decodeCsv, problemsCsv } from "./csv-text";
@@ -265,7 +265,7 @@ export function templateCsv(lang: "en" | "fr", exampleClass = "1A"): string {
 
 // ---- Matching against the school ----
 
-type ClassLike = { id: string; academicYearId: string; level: number; section: string; shift: "morning" | "afternoon"; voidedAt: string | null };
+type ClassLike = { id: string; academicYearId: string; level: number; section: string; shift: "morning" | "afternoon"; voidedAt: string | null; code?: string | null };
 
 /** "1A", "1 A", "1re A", "1ère année A", "3B matin", "2e B après-midi": level, section and maybe shift. */
 export function readClass(raw: string): { level: number | null; section: string | null; shift: "morning" | "afternoon" | null } {
@@ -285,6 +285,10 @@ export function readClass(raw: string): { level: number | null; section: string 
  * class fits. Returns an error code when none or several fit.
  */
 export function matchClass(raw: string, classes: readonly ClassLike[], yearId: string): { id: string } | { error: "classUnknown" | "classAmbiguous" } {
+  // A class's own code from Setup ("CPPA", "1HP") wins, typed exactly (case and spaces do not matter).
+  const typed = plainCode(raw);
+  const coded = classes.filter((c) => !c.voidedAt && c.academicYearId === yearId && c.code && plainCode(c.code) === typed);
+  if (coded.length === 1) return { id: coded[0]!.id };
   const { level, section, shift } = readClass(raw);
   if (level === null) return { error: "classUnknown" };
   const fits = classes.filter((c) => !c.voidedAt && c.academicYearId === yearId && c.level === level && (!section || c.section.toUpperCase() === section) && (!shift || c.shift === shift));
@@ -294,7 +298,8 @@ export function matchClass(raw: string, classes: readonly ClassLike[], yearId: s
 
 /** A short code for a class, as it can be typed in the file: "1A", or "1A matin" when both shifts have a 1A. */
 export function classCode(c: ClassLike, all: readonly ClassLike[], lang: "en" | "fr"): string {
-  const both = all.some((o) => o.id !== c.id && !o.voidedAt && o.academicYearId === c.academicYearId && o.level === c.level && o.section === c.section);
+  if (c.code?.trim()) return classCodeOf(c);
+  const both = all.some((o) => o.id !== c.id && !o.voidedAt && !o.code && o.academicYearId === c.academicYearId && o.level === c.level && o.section === c.section);
   const base = `${c.level}${c.section}`;
   if (!both) return base;
   return `${base} ${c.shift === "morning" ? (lang === "fr" ? "matin" : "morning") : lang === "fr" ? "après-midi" : "afternoon"}`;

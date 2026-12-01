@@ -7,8 +7,9 @@ import { deviceId } from "../../secure";
 import { useT } from "../../i18n";
 import type { Session } from "../../session";
 import { ageOn } from "../../time";
+import { Profile } from "./Profile";
 import {
-  Anchor, Avatar, Button, CheckRow, Chips, Field, groupItemStyle, Header, ListRow, Notice, Page, Section, Segmented, StatusChip, Toast, Txt,
+  Anchor, Avatar, Button, CheckRow, Chips, DateField, Field, groupItemStyle, Header, ListRow, Notice, Page, Section, Segmented, StatusChip, Toast, Txt,
   useDialog, useFormScroll, useLeaveGuard,
 } from "../../ui";
 import { currentYear, live, studentName, today, type SchoolData } from "./data";
@@ -22,6 +23,7 @@ export function Students({ session, data, onBack }: { session: Session; data: Sc
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("all");
   const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const date = today();
   const classes = new Map(data.classes.map((c) => [c.id, c]));
@@ -31,16 +33,24 @@ export function Students({ session, data, onBack }: { session: Session; data: Sc
   const yearClasses = live(data.classes).filter((c) => c.academicYearId === year?.id).sort((a, b) => a.level - b.level || a.section.localeCompare(b.section));
   const shifts = new Set(yearClasses.map((c) => c.shift)).size;
   const LV = schoolLevels(data.school);
+  const fields = (session.perms?.settings["schools.search_fields"] ?? {}) as { name?: boolean; class?: boolean; perm?: boolean };
   const rows = useMemo(() => {
     const n = normaliseName(q);
     return data.students
       .filter((s) => !s.voidedAt && byStudent.has(s.id))
       .filter((s) => filter === "all" || byStudent.get(s.id)?.classId === filter)
-      .filter((s) => !n || normaliseName(studentName(s)).includes(n) || s.studentNumber.toLowerCase().includes(q.trim().toLowerCase()))
+      .filter((s) => {
+        if (!n) return true;
+        const c = classes.get(byStudent.get(s.id)?.classId ?? "");
+        return (fields.name !== false && (normaliseName(studentName(s)).includes(n) || s.studentNumber.toLowerCase().includes(q.trim().toLowerCase())))
+          || (fields.class !== false && !!c && normaliseName(classLabel(c, shifts, t, LV)).includes(n))
+          || (fields.perm !== false && !!s.permNumber && normaliseName(s.permNumber).includes(n));
+      })
       .sort((a, b) => studentName(a).localeCompare(studentName(b)));
   }, [data.students, q, filter, enrolled.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = rows.slice(0, SHOW_MAX);
 
+  if (openId) return <Profile session={session} data={data} studentId={openId} onBack={() => setOpenId(null)} />;
   if (adding) return <Enrol session={session} data={data} onDone={(saved) => { setAdding(false); if (saved) setToast(t("app.savedOnPhone")); }} />;
 
   const top = (
@@ -84,6 +94,8 @@ export function Students({ session, data, onBack }: { session: Session; data: Sc
                 detail={`${s.studentNumber}${c ? ` · ${classLabel(c, shifts, t, LV)}` : ""}`}
                 leading={<Avatar name={studentName(s)} />}
                 trailing={s.pending ? <StatusChip label={t("ux.notSynced")} tone="warning" /> : undefined}
+                onPress={() => setOpenId(s.id)}
+                chevron
               />
             </View>
           );
@@ -97,7 +109,7 @@ export function Students({ session, data, onBack }: { session: Session; data: Sc
 const MIN_AGE = 3;
 const MAX_AGE = 25;
 
-type EnrolField = "lastName" | "firstName" | "sex" | "birth" | "class";
+type EnrolField = "lastName" | "firstName" | "sex" | "birth" | "class" | "other";
 
 function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; onDone: (saved: boolean) => void }) {
   const t = useT();
@@ -108,7 +120,8 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
   const LV = schoolLevels(data.school);
   const form = useFormScroll();
   const { ask, node: dialog } = useDialog();
-  const [f, setF] = useState({ firstName: "", lastName: "", postName: "", dateOfBirth: "", birthYear: "", guardianName: "", guardianPhone: "", village: "" });
+  const [f, setF] = useState({ firstName: "", lastName: "", postName: "", dateOfBirth: "", birthYear: "", guardianName: "", guardianPhone: "", village: "", permNumber: "", heightCm: "", weightKg: "", remarks: "" });
+  const [enrolledOn, setEnrolledOn] = useState(date);
   const [sex, setSex] = useState<Sex | "">("");
   const [classId, setClassId] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -135,6 +148,11 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
   const matches = candidate && f.firstName && f.lastName ? findLikelyDuplicates(candidate, live(data.students)) : [];
   const names = new Map(data.students.map((s) => [s.id, s]));
   const dirty = Object.values(f).some((v) => v.trim() !== "") || !!sex || !!classId;
+  const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
+  const h = num(f.heightCm);
+  const w = num(f.weightKg);
+  const badH = h !== null && (Number.isNaN(h) || h < 30 || h > 250);
+  const badW = w !== null && (Number.isNaN(w) || w < 5 || w > 200);
 
   const validate = (): Partial<Record<EnrolField, string>> => {
     const e: Partial<Record<EnrolField, string>> = {};
@@ -145,6 +163,7 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
     else if (!dob && byProblem) e.birth = t(byProblem, { min: MIN_AGE, max: MAX_AGE });
     else if (!dob && !byOk) e.birth = t("ux.birthNeeded");
     if (!classId) e.class = t("ux.chooseOne");
+    if (badH || badW) e.other = t("schools.fb.badNumber");
     return e;
   };
 
@@ -152,8 +171,8 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
     if (busy || !year || !tag) return;
     const e = validate();
     setErrors(e);
-    const first = (["lastName", "firstName", "sex", "birth", "class"] as const).find((k) => e[k]);
-    if (first) return form.scrollTo(first === "class" ? "class" : first === "birth" ? "birth" : "pupil");
+    const first = (["lastName", "firstName", "sex", "birth", "class", "other"] as const).find((k) => e[k]);
+    if (first) return form.scrollTo(first === "class" ? "class" : first === "birth" ? "birth" : first === "other" ? "other" : "pupil");
     if (matches.length && !confirmed) return form.scrollTo("duplicate");
     if (!candidate) return;
     setBusy(true);
@@ -164,8 +183,10 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
       const studentId = await session.client.create("school.student", site, {
         studentNumber, firstName: f.firstName.trim(), lastName: f.lastName.trim(), postName: f.postName.trim(), sex,
         dateOfBirth: dob, birthYearEstimate: dob ? null : byOk, guardianName: f.guardianName.trim(), guardianPhone: f.guardianPhone.trim(), village: f.village.trim(),
+        permNumber: f.permNumber.trim().slice(0, 30), remarks: f.remarks.trim().slice(0, 500),
       });
-      await session.client.create("school.enrolment", site, { studentId, classId, academicYearId: year.id, enrolledOn: date, leftOn: null, status: "active" });
+      await session.client.create("school.enrolment", site, { studentId, classId, academicYearId: year.id, enrolledOn, leftOn: null, status: "active" });
+      if (h !== null || w !== null) await session.client.create("school.measurement", site, { studentId, measuredOn: enrolledOn, heightCm: h, weightKg: w });
       await session.localSaved();
       void session.syncNow();
       onDone(true);
@@ -212,6 +233,7 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
       </Anchor>
       <Anchor form={form} name="class">
         <Section title={t("schools.student.enrolledIn")}>
+          <DateField label={t("schools.student.enrolledOn")} value={enrolledOn} onChange={setEnrolledOn} max={date} min={year.startsOn} todayLabel={t("app.today")} yesterdayLabel={t("app.yesterday")} />
           <Segmented columns={shifts > 1 || longLabels(classes.map((c) => classLabel(c, shifts, t, LV))) ? 2 : 3} value={classId} onChange={(v) => { setClassId(v); clearErr("class"); }} options={classes.map((c) => ({ value: c.id, label: classLabel(c, shifts, t, LV) }))} />
           {errors.class ? <Txt variant="small" tone="critical">{errors.class}</Txt> : null}
         </Section>
@@ -221,6 +243,16 @@ function Enrol({ session, data, onDone }: { session: Session; data: SchoolData; 
         <Field label={t("schools.student.guardianPhone")} value={f.guardianPhone} onChangeText={set("guardianPhone")} keyboardType="phone-pad" />
         <Field label={t("schools.student.village")} value={f.village} onChangeText={set("village")} autoCapitalize="words" />
       </Section>
+      <Anchor form={form} name="other">
+        <Section title={t("schools.fb.otherGroup")} hint={t("ux.optional")}>
+          <Field label={t("schools.student.permNumber")} value={f.permNumber} onChangeText={set("permNumber")} autoCapitalize="characters" />
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <View style={{ flex: 1 }}><Field label={t("schools.fb.heightCm")} value={f.heightCm} onChangeText={set("heightCm")} keyboardType="decimal-pad" error={badH ? t("schools.fb.badNumber") : null} /></View>
+            <View style={{ flex: 1 }}><Field label={t("schools.fb.weightKg")} value={f.weightKg} onChangeText={set("weightKg")} keyboardType="decimal-pad" error={badW ? t("schools.fb.badNumber") : null} /></View>
+          </View>
+          <Field label={t("schools.fb.remarks")} value={f.remarks} onChangeText={set("remarks")} multiline />
+        </Section>
+      </Anchor>
       {matches.length > 0 && (
         <Anchor form={form} name="duplicate">
           <Notice tone="warning" title={t("ux.maybeDuplicate")}>

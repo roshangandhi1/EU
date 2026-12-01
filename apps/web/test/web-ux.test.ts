@@ -88,8 +88,21 @@ describe("plot detail read model", () => {
         { ...stamp, id: "p3", plantedOn: "2026-02-01", isGapFilling: false, photos: [], lines: [{ species: "bambusa", count: 1000 }], voidedAt: new Date() },
       ] as never,
       visits: [],
-    });
+      stream: "miombo",
+    }, 1);
     expect(x).toEqual({ plantedOn: "2026-01-10", plants: 465, replacementPlants: 40, survivalPct: null, survivalOn: null });
+  });
+  it("bamboo per-ha lines total per-ha x area, with no replacement figure", () => {
+    const x = plotExtras({
+      plantings: [
+        { ...stamp, id: "p1", plantedOn: "2026-01-10", isGapFilling: false, photos: [], lines: [{ species: "a", perHa: 300 }, { species: "b", perHa: 120 }] },
+        { ...stamp, id: "p0", plantedOn: "2025-12-01", isGapFilling: true, photos: [], lines: [{ species: "a", count: 50 }] },
+      ] as never,
+      visits: [],
+      stream: "bamboo",
+    }, 2.5);
+    expect(x.plants).toBe(1100);
+    expect(x.replacementPlants).toBe(0);
   });
 });
 
