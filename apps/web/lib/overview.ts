@@ -4,7 +4,7 @@ import type { FeatureCollection } from "geojson";
 import { devices, roleAssignments, sites } from "@eu/db";
 import { loadBoreholes, loadTemplates } from "@eu/boreholes/server";
 import { populationEstimates } from "@eu/boreholes/db/schema";
-import { areaHa, computeIndicator, plantsOnLine, speciesName, type ForestryStream } from "@eu/forestry";
+import { areaHa, computeIndicator, plantsOfEvent, speciesName, type ForestryStream } from "@eu/forestry";
 import { loadSettings, loadStream, photoUploads, rulesFrom } from "@eu/forestry/server";
 import { activeOn, classDay, loadSchool } from "@eu/schools";
 import type { Principal } from "./auth";
@@ -47,7 +47,7 @@ async function forestry(stream: ForestryStream, today: string, locale: string) {
     return r || (g ? areaHa(g) : 0);
   };
   const planted = Math.round(inputs.reduce(
-    (n, p) => n + p.plantings.filter((e) => !e.voidedAt).reduce((m, e) => m + e.lines.reduce((k, l) => k + plantsOnLine(l, areaOf(p.siteId)), 0), 0),
+    (n, p) => n + p.plantings.filter((e) => !e.voidedAt).reduce((m, e) => m + plantsOfEvent(e, areaOf(p.siteId)), 0),
     0,
   ));
   const summary: ForestrySummary = {

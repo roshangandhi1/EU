@@ -1,5 +1,5 @@
 import { streamAccent } from "@eu/core/tokens";
-import { areaHa, defaultSettings, plantingEventSchema, plantingRules, speciesLabel, type ForestryStream } from "@eu/forestry/mobile";
+import { areaHa, defaultSettings, plantedArea, plantingEventSchema, plantingRules, speciesLabel, type ForestryStream } from "@eu/forestry/mobile";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useDraft } from "../../drafts";
@@ -26,6 +26,8 @@ interface PlantingDraft {
   notes: string;
   photos: string[];
   fix: Fix | null;
+  /** Bamboo: hectares this planting covered, as typed (blank = whole plot). */
+  area?: string;
 }
 
 /**
@@ -52,6 +54,11 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
   const [species, setSpecies] = useState<SpeciesOption[]>([...defaultSettings[stream].speciesList]);
   const [plantedOn, setPlantedOn] = useState(today);
   const [lines, setLines] = useState<Line[]>(firstLine);
+  const [area, setArea] = useState("");
+  const [areaError, setAreaError] = useState<string | null>(null);
+  // Blank means the whole plot; a typed figure larger than the plot is capped at the plot.
+  const areaTyped = area.trim() === "" ? 0 : Number(area.replace(/[\s\u202f]/g, "").replace(",", "."));
+  const haPlanted = plantedArea(ha, areaTyped > 0 ? areaTyped : null);
   const [gapFilling, setGapFilling] = useState(false);
   const [team, setTeam] = useState("");
   const [notes, setNotes] = useState("");
@@ -66,11 +73,11 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
     void loadSpecies(session.client, stream, defaultSettings[stream].speciesList).then(setSpecies);
   }, [session, stream]);
 
-  const dirty = plantedOn !== today || lines.length > 1 || lines.some((l) => l.count !== "") || gapFilling || !!team.trim() || !!notes.trim() || photos.length > 0;
+  const dirty = plantedOn !== today || lines.length > 1 || lines.some((l) => l.count !== "") || gapFilling || !!team.trim() || !!notes.trim() || photos.length > 0 || area.trim() !== "";
   const draftKey = `planting:${stream}:${plot.scopeId}`;
-  const draft = useDraft<PlantingDraft>(session, draftKey, { plantedOn, lines, gapFilling, team, notes, photos, fix: gps.fix }, dirty, (d, recovered) => {
+  const draft = useDraft<PlantingDraft>(session, draftKey, { plantedOn, lines, gapFilling, team, notes, photos, fix: gps.fix, area }, dirty, (d, recovered) => {
     if (d) {
-      setPlantedOn(d.plantedOn); setLines(d.lines.length ? d.lines : firstLine()); setGapFilling(d.gapFilling); setTeam(d.team); setNotes(d.notes);
+      setPlantedOn(d.plantedOn); setLines(d.lines.length ? d.lines : firstLine()); setGapFilling(d.gapFilling); setTeam(d.team); setNotes(d.notes); setArea(d.area ?? "");
       if (d.fix) gps.setFix(d.fix);
     }
     setPhotos([...(d?.photos ?? []), ...recovered.map((r) => r.fileId)]);
@@ -103,6 +110,9 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
       if (e.species || e.count) errs[i] = e;
     });
     setLineErrors(errs);
+    const aBad = perHa && area.trim() !== "" && !(areaTyped > 0) ? t("forestry.m.area_bad") : null;
+    setAreaError(aBad);
+    if (aBad) return form.scrollTo("lines");
     const badDate = plantedOn > today ? t("ux.dateFuture") : null;
     setDateError(badDate);
     if (badDate) return form.scrollTo("date");
@@ -111,6 +121,7 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
       plantedOn: plantedOn.trim(),
       lines: lines.map((l) => (perHa ? { species: l.species, perHa: count(l) } : { species: l.species, count: count(l) })),
       isGapFilling: rules.replacement && gapFilling,
+      areaPlantedHa: perHa && areaTyped > 0 && (ha === 0 || Math.abs(areaTyped - ha) >= 0.005) ? Math.round(areaTyped * 100) / 100 : null,
       team: team.trim() || null,
       notes: notes.trim() || null,
       photos,
@@ -137,7 +148,7 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
 
   const back = useLeaveGuard(dirty, () => void draft.clear().then(() => onDone(false)), ask);
   const entered = lines.reduce((n, l) => n + (count(l) || 0), 0);
-  const total = perHa ? Math.round(entered * ha) : entered;
+  const total = perHa ? Math.round(entered * haPlanted) : entered;
 
   return (
     <Page
@@ -154,6 +165,11 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
 
       <Anchor form={form} name="lines">
         <Section title={t("ux.whatPlanted")}>
+          {perHa ? (
+            <Field label={t("forestry.m.area_planted")} value={area} onChangeText={(v) => { setArea(v); setAreaError(null); }} keyboardType="decimal-pad"
+              placeholder={ha > 0 ? fmt(ha, 2) : undefined} suffix="ha" error={areaError}
+              hint={ha > 0 ? t("forestry.m.area_planted_hint", { ha: fmt(ha, 2) }) : undefined} />
+          ) : null}
           {lines.map((line, i) => (
             <View key={i} style={[s.line, i > 0 && s.lineNext]}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -163,7 +179,7 @@ export function PlantingForm({ session, stream, plot, onDone }: { session: Sessi
               <Chips options={species.map((o) => ({ value: o.key, label: label(o) }))} selected={[line.species]} onToggle={(v) => setLine(i, { species: v })} />
               {lineErrors[i]?.species ? <Txt variant="small" tone="critical">{lineErrors[i]!.species}</Txt> : null}
               <NumberField label={t(perHa ? "forestry.m.per_ha" : "forestry.planting.count")} value={line.count} onChange={(v) => setLine(i, { count: v })} step={10} />
-              {perHa && count(line) > 0 && ha > 0 ? <Txt variant="small" tone="muted">{t("forestry.m.per_ha_total", { n: fmt(Math.round(count(line) * ha)), ha: fmt(ha, 2) })}</Txt> : null}
+              {perHa && count(line) > 0 && haPlanted > 0 ? <Txt variant="small" tone="muted">{t("forestry.m.per_ha_total", { n: fmt(Math.round(count(line) * haPlanted)), ha: fmt(haPlanted, 2) })}</Txt> : null}
               {lineErrors[i]?.count ? <Txt variant="small" tone="critical">{lineErrors[i]!.count}</Txt> : null}
             </View>
           ))}
