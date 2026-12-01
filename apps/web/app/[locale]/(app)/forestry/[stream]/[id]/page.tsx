@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { isLocale, t, type Locale } from "@eu/core/i18n";
-import { fa, plantedArea, plantingRules, plantsOfEvent, speciesLabel, speciesName, type ForestryStream, type SpeciesOption } from "@eu/forestry";
+import { fa, mandaysOf, OPS, plantedArea, plantingRules, plantsOfEvent, weekStartOf, speciesLabel, speciesName, type ForestryStream, type SpeciesOption } from "@eu/forestry";
 import { plots } from "@eu/forestry/db/schema";
+import { loadPlotWeeding, loadPlotWork } from "@eu/forestry/server";
 import { featureCollection } from "@eu/maps";
 import { MapView } from "@eu/maps/web";
 import { currentPrincipal } from "@/lib/session";
@@ -110,6 +111,11 @@ export default async function PlotPage({ params, searchParams }: {
   const okText = sp.ok === "planting_saved" ? fo("pl.saved") : sp.ok === "planting_updated" ? fo("pl.updated") : sp.ok === "planting_deleted" ? fo("pl.deleted") : sp.ok === "approved" ? fo("detail.approved_ok") : sp.ok === "saved" ? fo("detail.saved") : sp.ok === "conflict" ? fo("detail.conflict") : null;
   const errText = sp.error ? (sp.error === "planting_invalid" ? fo("pl.invalid") : sp.error === "invalid" ? fo("detail.invalid") : sp.error === "forbidden" ? fo("forbidden") : fo("detail.err", { reason: sp.error })) : null;
   const lastVisit = d.visits[0];
+  const LIMIT = 50;
+  const work = permissions.can(me.user, OPS.read, { stream: "forestry" })
+    ? await Promise.all([loadPlotWork(db(), id, LIMIT), loadPlotWeeding(db(), [id], today)]).then(([w, wd]) => ({ ...w, weeding: wd.get(id)! }))
+    : null;
+  const ops = (k: string, v?: Record<string, string | number>) => t(locale, `forestry.ops.${k}`, v);
   const overlays = d.latest ? [{
     id: "plot", kind: "fill" as const, defaultColor: OUTCOME_COLORS[r.outcome] ?? "#AFC437", labelBy: "code", solidWhen: "approved",
     data: featureCollection([{ id, geometry: d.latest.geom, properties: { code: p.code, approved: d.latestApproved } }]),
@@ -250,6 +256,28 @@ export default async function PlotPage({ params, searchParams }: {
           />
         </Section>
 
+        {work && (
+          <Section id="work" icon="clipboard" title={ops("plot.title")} count={work.entries.length || undefined} flush className="full"
+            actions={<span className="muted small">{work.weeding.lastWeeding ? ops("plot.last_weeded", { date: date(work.weeding.lastWeeding), n: work.weeding.daysSince ?? 0 }) : ops("plot.never")}</span>}>
+            <Table
+              flush
+              rows={work.entries}
+              rowKey={(e) => e.id}
+              empty={ops("plot.empty")}
+              emptyIcon="clipboard"
+              columns={[
+                { key: "date", header: ops("col.date"), render: (e) => <Link className="nowrap" href={`/${locale}/forestry/operations/entries?${new URLSearchParams({ week: weekStartOf(e.workDate), edit: e.id })}`}>{date(e.workDate)}</Link> },
+                { key: "act", header: ops("col.activity"), render: (e) => { const a = work.activities.find((x) => x.key === e.activityKey); return a ? (locale === "fr" ? a.nameFr : a.nameEn) : e.activityKey; } },
+                { key: "qty", header: ops("col.quantity"), numeric: true, render: (e) => { const a = work.activities.find((x) => x.key === e.activityKey); return e.quantity == null || !a || a.unit === "none" ? "—" : `${fmtNum(e.quantity, locale, 2)} ${ops(`unit.${a.unit}`)}`; } },
+                { key: "md", header: ops("col.mandays"), numeric: true, render: (e) => fmtNum(mandaysOf(e), locale, 1) },
+                { key: "method", header: ops("col.method"), render: (e) => (e.method ? ops(`method.${e.method}`) : "—") },
+                { key: "note", header: ops("col.note"), render: (e) => e.note ?? "" },
+              ]}
+            />
+            {work.entries.length >= LIMIT && <p className="muted small fsec-pad">{ops("plot.more", { n: LIMIT })}</p>}
+          </Section>
+        )}
+
         {canEdit && (
           <Section id="edit" icon="pencil" title={fo("detail.edit")} className="full">
             <form action={updatePlotAction}>
@@ -277,3 +305,4 @@ export default async function PlotPage({ params, searchParams }: {
     </section>
   );
 }
+

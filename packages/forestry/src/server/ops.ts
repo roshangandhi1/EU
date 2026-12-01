@@ -4,12 +4,13 @@
  */
 import { auditLog, sites, type Db } from "@eu/db";
 import { handlePush } from "@eu/sync/server";
-import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { opsActivities, opsEntries, opsHse, opsSpecies, opsWeeks, plots } from "../db/schema";
 import { defaultOpsActivities, defaultOpsSpecies } from "../ops/defaults";
 import { addDays, buildWeekReport, mergeByKey, type OpsWeekReport, type OpsWeekSnapshot } from "../ops/report";
 import type { OpsActivity, OpsEntry, OpsHse, OpsSpecies } from "../ops/types";
+import { buildTrends, plotWeeding, type PlotWeeding, type TrendWeek } from "../ops/trends";
 import { NARRATIVE_KEYS } from "../ops/types";
 import { OPS } from "../ops/access";
 import type { ServerCtx } from "./index";
@@ -141,6 +142,54 @@ export async function latestWeekWithWork(db: Db, thisMonday: string): Promise<st
   const last = String(r.d).slice(0, 10);
   const dow = new Date(`${last}T00:00:00Z`).getUTCDay();
   return addDays(last, -((dow + 6) % 7));
+}
+
+/** Weekly series from `fromWeek` to `toWeek`, with each week's status. */
+export async function loadOpsTrends(db: Db, fromWeek: string, toWeek: string): Promise<(TrendWeek & { status: OpsWeekState["status"] })[]> {
+  const d = db as AnyDb;
+  const [catalogue, rows, weeks] = await Promise.all([
+    loadOpsCatalogue(db),
+    d.select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), gte(opsEntries.workDate, fromWeek), lte(opsEntries.workDate, addDays(toWeek, 6)))),
+    d.select({ weekStart: opsWeeks.weekStart, status: opsWeeks.status }).from(opsWeeks).where(and(gte(opsWeeks.weekStart, fromWeek), lte(opsWeeks.weekStart, toWeek))),
+  ]);
+  const status = new Map<string, OpsWeekState["status"]>(weeks.map((w: any) => [String(w.weekStart).slice(0, 10), w.status]));
+  return buildTrends({ activities: catalogue.activities, entries: rows.map(toEntry), fromWeek, toWeek }).map((t) => ({ ...t, status: status.get(t.weekStart) ?? "draft" }));
+}
+
+/** Last weeding for each given plot, as of `today`. */
+export async function loadPlotWeeding(db: Db, plotIds: string[], today: string): Promise<Map<string, PlotWeeding>> {
+  if (plotIds.length === 0) return new Map();
+  const d = db as AnyDb;
+  const { activities } = await loadOpsCatalogue(db);
+  const keys = activities.filter((a) => a.isWeeding).map((a) => a.key);
+  const rows = keys.length
+    ? await d.select({ id: opsEntries.id, workDate: opsEntries.workDate, activityKey: opsEntries.activityKey, plotSiteId: opsEntries.plotSiteId })
+      .from(opsEntries).where(and(isNull(opsEntries.voidedAt), inArray(opsEntries.activityKey, keys), inArray(opsEntries.plotSiteId, plotIds)))
+    : [];
+  return plotWeeding(activities, rows.map((r: any) => ({ ...r, workDate: String(r.workDate).slice(0, 10) })), plotIds, today);
+}
+
+/** Work logged on one plot, newest first. */
+export async function loadPlotWork(db: Db, siteId: string, limit = 50): Promise<{ entries: EntryRow[]; activities: Saved<OpsActivity>[] }> {
+  const d = db as AnyDb;
+  const [{ activities }, rows] = await Promise.all([
+    loadOpsCatalogue(db),
+    d.select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), eq(opsEntries.plotSiteId, siteId))).orderBy(desc(opsEntries.workDate), desc(opsEntries.serverTime)).limit(limit),
+  ]);
+  return { entries: rows.map(toEntry), activities };
+}
+
+/** The most recent signed-off week, with its frozen figures. */
+export async function latestSignedOffWeek(db: Db): Promise<OpsWeekState | null> {
+  const [w] = await (db as AnyDb).select().from(opsWeeks).where(eq(opsWeeks.status, "signed_off")).orderBy(desc(opsWeeks.weekStart)).limit(1);
+  return w ? loadWeekState(db, String(w.weekStart).slice(0, 10)) : null;
+}
+
+/** Live entries between two dates, inclusive, for the CSV export. */
+export async function loadOpsEntriesBetween(db: Db, from: string, to: string): Promise<EntryRow[]> {
+  const rows = await (db as AnyDb).select().from(opsEntries).where(and(isNull(opsEntries.voidedAt), gte(opsEntries.workDate, from), lte(opsEntries.workDate, to)))
+    .orderBy(asc(opsEntries.workDate), asc(opsEntries.serverTime));
+  return rows.map(toEntry);
 }
 
 // ---------------------------------------------------------------------------------------------

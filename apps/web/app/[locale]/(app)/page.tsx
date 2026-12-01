@@ -9,6 +9,9 @@ import { Icon } from "@/components/icons";
 import { OpsMap } from "@/components/ops-map";
 import { opsMapLabels } from "./operations-map/labels";
 import { titled } from "@/lib/meta";
+import { weekStartOf } from "@eu/forestry";
+import { loadOpsTrends } from "@eu/forestry/server";
+import { db } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("ui.nav.overview");
@@ -46,6 +49,16 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
     if (f) cards.push({
       key: s, href: `${b}/forestry/${s}`, icon: s === "bamboo" ? "bamboo" : "tree", title: u(`home.${s}.title`), sub: u(`home.${s}.sub`), empty: f.plots === 0,
       figs: [[u(`home.${s}.a`), nf(f.plots)], [u(`home.${s}.b`), nf(f.haMapped, 2)], [u(`home.${s}.c`), nf(f.haCounted, 2)], [u(`home.${s}.d`), nf(f.planted)]],
+    });
+  }
+
+  if (a.streams.forestry) {
+    // Forestry operations: this week so far, so the person logging work lands on it from the overview.
+    const L = (k: string, v?: Record<string, string | number>) => t(locale, `forestry.ops.${k}`, v);
+    const [w] = await loadOpsTrends(db(), weekStartOf(today), weekStartOf(today));
+    cards.push({
+      key: "forestry", href: `${b}/forestry/operations`, icon: "clipboard", title: L("title"), sub: L("home.sub"), empty: !w?.entries,
+      figs: [[L("home.entries"), nf(w?.entries ?? 0)], [L("home.labour", { lu: L("lu") }), nf(w?.labour ?? 0, 1)], [L("home.status"), L(`status.${w?.status ?? "draft"}`)]],
     });
   }
 
