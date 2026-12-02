@@ -11,6 +11,13 @@ export interface PeriodIndicator {
   validated: number | null;
   noteEn: string | null;
   noteFr: string | null;
+  /** Units planned by the trigger date (see Period.triggerOn). */
+  planned?: number | null;
+  /** Units achieved in this period, entered by hand (indicators the app does not measure). */
+  progress?: number | null;
+  progressAsAt?: string | null;
+  progressNote?: string | null;
+  progressEvidenceUrl?: string | null;
 }
 
 export interface Period {
@@ -22,6 +29,9 @@ export interface Period {
   tpaTo: string | null;
   noteEn: string | null;
   noteFr: string | null;
+  /** Share of the period's total value that lets the next assessment be engaged (0.7), and the planned date. */
+  triggerShare: number | null;
+  triggerOn: string | null;
   /** Keyed by indicator code; codes with no row count as 0 due. */
   indicators: Record<string, PeriodIndicator>;
 }

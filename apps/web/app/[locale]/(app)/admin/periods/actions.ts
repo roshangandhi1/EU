@@ -5,7 +5,9 @@ import { requireAction } from "@/lib/admin";
 import { db } from "@/lib/http";
 import { parseDecimal } from "@/lib/format";
 import { INDICATORS } from "@/lib/indicator-defs";
-import { addPeriod, loadOutcomes, saveOutcome, savePeriod, type PeriodIndicator } from "@/lib/periods";
+import { addPeriod, loadOutcomes, saveOutcome, savePeriod, saveProgress, type PeriodIndicator, type ProgressInput } from "@/lib/periods";
+import { LIVE_FOR_TRIGGER } from "@/lib/attention";
+import { todayDrc } from "@/lib/dates";
 
 const str = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -14,7 +16,7 @@ const str = (fd: FormData, k: string) => {
 const opt = (fd: FormData, k: string) => str(fd, k) || null;
 const back = (path: string, q: Record<string, string>): never => redirect(`${path}?${new URLSearchParams(q)}`);
 const refresh = (locale: string) => {
-  for (const p of ["admin/periods", "dashboard", "boreholes", "forestry/bamboo", "forestry/miombo"]) revalidatePath(`/${locale}/${p}`);
+  for (const p of ["", "admin/periods", "dashboard", "boreholes", "forestry/bamboo", "forestry/miombo"]) revalidatePath(`/${locale}/${p}`);
 };
 
 export async function addPeriodAction(fd: FormData) {
@@ -58,4 +60,24 @@ export async function saveOutcomesAction(fd: FormData) {
   }
   refresh(locale);
   back(path, { ok: "1" });
+}
+
+/** The trigger plan and progress entered by hand (system admins and programme managers). */
+export async function saveProgressAction(fd: FormData) {
+  const { me, locale } = await requireAction(str(fd, "locale"), "periods.manage");
+  const n = Number(str(fd, "n"));
+  const path = `/${locale}/admin/periods/${n}`;
+  const share = parseDecimal(str(fd, "triggerShare"));
+  if (Number.isNaN(share)) back(path, { perror: "number" });
+  const rows: ProgressInput["rows"] = {};
+  for (const d of INDICATORS) {
+    const k = d.code.replaceAll(".", "_");
+    const planned = parseDecimal(str(fd, `pl_${k}`));
+    const progress = LIVE_FOR_TRIGGER.has(d.code) ? null : parseDecimal(str(fd, `pr_${k}`));
+    if (Number.isNaN(planned) || Number.isNaN(progress)) back(path, { perror: "number" });
+    rows[d.code] = { planned, progress, asAt: opt(fd, `pa_${k}`), note: opt(fd, `pn_${k}`), evidenceUrl: opt(fd, `pe_${k}`) };
+  }
+  const r = await saveProgress(db(), { n, triggerShare: share === null ? null : share / 100, triggerOn: opt(fd, "triggerOn"), rows }, LIVE_FOR_TRIGGER, me.user.id, todayDrc());
+  refresh(locale);
+  redirect(`${path}?${new URLSearchParams(r.ok ? { pok: "1" } : { perror: r.reason })}#progress`);
 }

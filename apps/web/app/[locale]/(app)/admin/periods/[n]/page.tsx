@@ -10,7 +10,10 @@ import { db } from "@/lib/http";
 import { fmtDate, fmtEur, fmtNum } from "@/lib/format";
 import { INDICATORS } from "@/lib/indicator-defs";
 import { budgetEur, loadPeriods, milestone, validatedEur } from "@/lib/periods";
-import { savePeriodAction } from "../actions";
+import { savePeriodAction, saveProgressAction } from "../actions";
+import { LIVE_FOR_TRIGGER } from "@/lib/attention";
+import { loadDashboard } from "@/lib/dashboard";
+import { todayDrc } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titled("ui.nav.periods");
@@ -27,6 +30,12 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
   const v = validatedEur(p);
   // Plain digits (no grouping) so the value parses back exactly; parseDecimal reads "," as a decimal mark.
   const num = (x: number | null | undefined) => (x === null || x === undefined ? "" : String(x));
+  const P = (k: string, v?: Record<string, string | number>) => t(locale, `act.progress.${k}`, v);
+  const today = todayDrc();
+  const showProgress = p.status === "open";
+  const measured = showProgress ? await loadDashboard(today, "captured", today) : [];
+  const earlier = (code: string) => periods.filter((x) => x.n < p.n).reduce((s2, x) => s2 + (x.indicators[code]?.validated ?? x.indicators[code]?.target ?? 0), 0);
+  const liveValue = (code: string) => Math.max(0, Math.round(((measured.find((r) => r.code === code)?.value ?? 0) - earlier(code)) * 100) / 100);
   return (
     <section className="period-edit">
       <PageHeader icon={<Icon name="coins" size={24} />} eyebrow={t(locale, "ui.nav.periods")} title={a("editTitle", { n: p.n })}
@@ -87,6 +96,60 @@ export default async function PeriodPage({ params, searchParams }: { params: Pro
         </Section>
         <FormFooter><SubmitButton icon="check">{a("save")}</SubmitButton></FormFooter>
       </form>
+      {showProgress && (
+        <form action={saveProgressAction} id="progress">
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="n" value={p.n} />
+          {sp.pok && <Notice tone="success">{P("saved")}</Notice>}
+          {sp.perror && <Notice tone="error">{P(`err.${sp.perror}`)}</Notice>}
+          <Section icon="chart" title={P("title")} description={P("intro")} flush>
+            <div style={{ padding: "0 20px" }}>
+              <Fields>
+                <Field span={3} label={P("share")} optional={t(locale, "ui.form.optional")}><input name="triggerShare" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" defaultValue={p.triggerShare === null ? "" : String(Math.round(p.triggerShare * 10000) / 100)} /></Field>
+                <Field span={3} label={P("on")} optional={t(locale, "ui.form.optional")}><input type="date" name="triggerOn" defaultValue={p.triggerOn ?? ""} /></Field>
+              </Fields>
+            </div>
+            <div className="ptable">
+              <div className="ptable-head" aria-hidden>
+                <span>{a("indicator")}</span><span>{P("planned")}</span><span>{P("achieved")}</span><span>{P("asAt")}</span>
+              </div>
+              {INDICATORS.map((d) => {
+                const k = d.code.replaceAll(".", "_");
+                const r = p.indicators[d.code];
+                const live = LIVE_FOR_TRIGGER.has(d.code);
+                return (
+                  <div className="ptable-row" key={d.code}>
+                    <div className="ptable-ind"><b>{d.code}</b> {t(locale, `dashboard.name.i${d.code.replaceAll(".", "")}`)}
+                      <div className="muted small">{a("target")}: {fmtNum(r?.target ?? 0, locale, 2)}</div></div>
+                    <label className="ptable-num"><span className="ptable-lbl">{P("planned")}</span>
+                      <input name={`pl_${k}`} inputMode="decimal" aria-label={`${d.code} ${P("planned")}`} defaultValue={num(r?.planned)} pattern="[0-9]+([.,][0-9]+)?" /></label>
+                    {live ? (
+                      <div className="ptable-num ptable-ms" style={{ gridColumn: "span 2" }}>{P("live", { value: fmtNum(liveValue(d.code), locale, 2) })}</div>
+                    ) : (
+                      <>
+                        <label className="ptable-num"><span className="ptable-lbl">{P("achieved")}</span>
+                          <input name={`pr_${k}`} inputMode="decimal" aria-label={`${d.code} ${P("achieved")}`} defaultValue={num(r?.progress)} pattern="[0-9]+([.,][0-9]+)?" /></label>
+                        <label className="ptable-num"><span className="ptable-lbl">{P("asAt")}</span>
+                          <input type="date" name={`pa_${k}`} aria-label={`${d.code} ${P("asAt")}`} defaultValue={r?.progressAsAt ?? ""} /></label>
+                      </>
+                    )}
+                    {!live && (
+                      <details className="ptable-note" open={!!(r?.progressNote || r?.progressEvidenceUrl)}>
+                        <summary>{P("note")} · {P("link")}</summary>
+                        <div className="ptable-notes">
+                          <label><span className="ptable-lbl">{P("note")}</span><textarea name={`pn_${k}`} rows={2} defaultValue={r?.progressNote ?? ""} /></label>
+                          <label><span className="ptable-lbl">{P("link")}</span><input type="url" name={`pe_${k}`} placeholder="https://" defaultValue={r?.progressEvidenceUrl ?? ""} /><span className="muted small">{P("linkHint")}</span></label>
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </Section>
+          <FormFooter><SubmitButton icon="check">{P("save")}</SubmitButton></FormFooter>
+        </form>
+      )}
     </section>
   );
 }
