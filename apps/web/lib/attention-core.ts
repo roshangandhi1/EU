@@ -9,8 +9,11 @@ export type Severity = "critical" | "warning" | "info";
 export const RULES = {
   /** Attendance: amber below 90 %, red below 80 %. */
   attendance: { amber: 90, red: 80 },
-  /** A class has no register for a school day once it is 17:00 that day (programme time). */
-  registerCutoffHour: 17,
+  /**
+   * When a class's register counts as late (programme time): morning shift from 17:00 the same day,
+   * afternoon shift from 11:00 the next school day (Roshan, 3 Dec 2026).
+   */
+  registerCutoff: { morning: { hour: 17, nextDay: false }, afternoon: { hour: 11, nextDay: true } },
   /** A pupil absent 3 school days in a row, or 5 of the last 10 school days. */
   chronic: { consecutive: 3, window: 10, inWindow: 5 },
   /** Each borehole is visited every quarter; down 4 days or more is red. */
@@ -57,14 +60,35 @@ export function schoolDaysBack(to: string, n: number, inSession: (date: string) 
   return out;
 }
 
+export type Shift = "morning" | "afternoon";
+
+/** The next school day after `from`, or null when none comes within the look-ahead. */
+export function nextSchoolDay(from: string, inSession: (date: string) => boolean = () => true, maxLookahead = 120): string | null {
+  for (let i = 1; i <= maxLookahead; i++) {
+    const d = addDays(from, i);
+    const wd = weekday(d);
+    if (wd !== 0 && wd !== 6 && inSession(d)) return d;
+  }
+  return null;
+}
+
+/** When the register of `day` for a shift becomes late. */
+export function registerDeadline(day: string, shift: Shift, inSession: (date: string) => boolean = () => true): { date: string; hour: number } {
+  const c = RULES.registerCutoff[shift];
+  return { date: c.nextDay ? (nextSchoolDay(day, inSession) ?? addDays(day, 1)) : day, hour: c.hour };
+}
+
 /**
- * The school day whose registers should be complete by now: today from 17:00, else the
- * previous school day. Null when there is none in session.
+ * The latest school day whose registers for a shift should be in by now: for the morning shift,
+ * today from 17:00, else the previous school day; for the afternoon shift, the previous school day
+ * from 11:00, else the one before. Null when there is none in session.
  */
-export function registerDueDay(now: { date: string; hour: number }, inSession: (date: string) => boolean): string | null {
-  const days = schoolDaysBack(now.date, 2, inSession);
-  if (days[0] === now.date) return now.hour >= RULES.registerCutoffHour ? now.date : (days[1] ?? null);
-  return days[0] ?? null;
+export function registerDueDay(now: { date: string; hour: number }, inSession: (date: string) => boolean, shift: Shift = "morning"): string | null {
+  for (const day of schoolDaysBack(now.date, 4, inSession)) {
+    const dl = registerDeadline(day, shift, inSession);
+    if (now.date > dl.date || (now.date === dl.date && now.hour >= dl.hour)) return day;
+  }
+  return null;
 }
 
 /**
