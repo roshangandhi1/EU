@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, attendanceBand, nextSchoolDay, registerDeadline, boreholeDown, chronicAbsence, localNow, registerDueDay, schoolDaysBack, seasonElapsed,
+  addMonths, attendanceBand, nextWorkingDay, registerDeadline, boreholeDown, chronicAbsence, localNow, registerDueDay, schoolDaysBack, seasonElapsed,
   survivalCounts, triggerProgress, visitOverdue, weekFlag,
 } from "../lib/attention-core";
 
@@ -27,19 +27,21 @@ describe("schools rules", () => {
     expect(registerDueDay({ date: "2026-12-30", hour: 18 }, () => false)).toBeNull();
   });
 
-  it("gives afternoon registers until 11:00 the next school day", () => {
+  it("gives afternoon registers until 11:00 the next working day (Saturday included)", () => {
     const all = () => true;
     // Wednesday 2 Dec 2026, 10:00: Tuesday's afternoon registers are not late yet, Monday's are.
     expect(registerDueDay({ date: "2026-12-02", hour: 10 }, all, "afternoon")).toBe("2026-11-30");
     expect(registerDueDay({ date: "2026-12-02", hour: 11 }, all, "afternoon")).toBe("2026-12-01");
     // Even at 18:00, today's afternoon registers are not due yet.
     expect(registerDueDay({ date: "2026-12-02", hour: 18 }, all, "afternoon")).toBe("2026-12-01");
-    // Friday's afternoon registers are due Monday 11:00 (next school day).
-    expect(registerDueDay({ date: "2026-12-05", hour: 12 }, all, "afternoon")).toBe("2026-12-03");
-    expect(registerDueDay({ date: "2026-12-07", hour: 11 }, all, "afternoon")).toBe("2026-12-04");
-    expect(registerDeadline("2026-12-04", "afternoon")).toEqual({ date: "2026-12-07", hour: 11 });
+    // Friday's afternoon registers are due Saturday 11:00: admin works on Saturdays.
+    expect(registerDueDay({ date: "2026-12-05", hour: 10 }, all, "afternoon")).toBe("2026-12-03");
+    expect(registerDueDay({ date: "2026-12-05", hour: 11 }, all, "afternoon")).toBe("2026-12-04");
+    expect(registerDueDay({ date: "2026-12-07", hour: 9 }, all, "afternoon")).toBe("2026-12-04");
+    expect(registerDeadline("2026-12-04", "afternoon")).toEqual({ date: "2026-12-05", hour: 11 });
     expect(registerDeadline("2026-12-04", "morning")).toEqual({ date: "2026-12-04", hour: 17 });
-    expect(nextSchoolDay("2026-12-18", (d) => d < "2026-12-19" || d >= "2027-01-04")).toBe("2027-01-04");
+    // Sunday is not a working day.
+    expect(nextWorkingDay("2026-12-05")).toBe("2026-12-07");
   });
 
   it("lists school days newest first, skipping weekends", () => {
