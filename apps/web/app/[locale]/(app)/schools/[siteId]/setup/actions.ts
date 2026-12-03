@@ -133,8 +133,8 @@ export const saveSchool = form(async (c, fd) => {
 export const saveLevels = form(async (c, fd) => {
   if (!c.d.school) return "invalid";
   const rows: LevelDef[] = [];
-  for (let i = 0; i < 40; i++) {
-    if (!fd.has(`lv_${i}`)) continue;
+  // Rows are numbered 0, 1, 2... without gaps (the school's levels, then blank rows to add more).
+  for (let i = 0; fd.has(`lv_${i}`); i++) {
     const raw = str(fd, `lv_${i}`), name = str(fd, `nm_${i}`);
     if (!raw && !name) continue;
     const lvl = Number(raw);

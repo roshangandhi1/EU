@@ -1,6 +1,6 @@
 /** School levels set by the admin, semester dates, and fees per semester for secondary levels. */
 import { describe, expect, it } from "vitest";
-import { checkLevels, DEFAULT_LEVELS, defaultSemesters, levelsOf, planPeriods, planTermKind, resolveScheme, termKindFor, usesSemesters, DRC_SCHEME } from "../src";
+import { checkLevels, MAX_LEVEL, DEFAULT_LEVELS, defaultSemesters, levelsOf, planPeriods, planTermKind, resolveScheme, termKindFor, usesSemesters, DRC_SCHEME } from "../src";
 
 describe("levels", () => {
   it("defaults to 1re-6e année on trimesters, then 7e-8e and four years of humanités on semesters", () => {
@@ -17,7 +17,11 @@ describe("levels", () => {
   it("checks the admin's list", () => {
     expect(checkLevels([])).toEqual({ error: "levels_empty" });
     expect(checkLevels([{ level: 3, name: "a", semesters: false }, { level: 3, name: "b", semesters: false }])).toEqual({ error: "levels_duplicate" });
-    expect(checkLevels([{ level: 21, name: "x", semesters: true }])).toEqual({ error: "levels_invalid" });
+    expect(checkLevels([{ level: 21, name: "x", semesters: true }])).toEqual({ levels: [{ level: 21, name: "x", semesters: true }] });
+    const forty = checkLevels(Array.from({ length: 40 }, (_, i) => ({ level: i + 1, name: `L${i + 1}`, semesters: true })));
+    expect("levels" in forty && forty.levels.length).toBe(40);
+    expect(checkLevels([{ level: 0, name: "x", semesters: true }])).toEqual({ error: "levels_invalid" });
+    expect(checkLevels([{ level: MAX_LEVEL + 1, name: "x", semesters: true }])).toEqual({ error: "levels_invalid" });
     expect(checkLevels([{ level: 2, name: " 2e ", semesters: false }, { level: 1, name: "1re", semesters: false }])).toEqual({ levels: [{ level: 1, name: "1re", semesters: false }, { level: 2, name: "2e", semesters: false }] });
   });
 });
