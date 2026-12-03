@@ -1,6 +1,6 @@
 "use server";
 import {
-  CTEB_SCHEME, DRC_SCHEME, levelNumbers, levelsOf, usesSemesters, defaultSubjects, gradingScheme, insertMutation, live, planSubjects, schemeChanges, schemeLevelClash, subject, subjectCode, updateMutation, voidMutation,
+  CTEB_SCHEME, DRC_SCHEME, levelNumbers, levelsOf, MAX_LEVEL, usesSemesters, defaultSubjects, gradingScheme, insertMutation, live, planSubjects, schemeChanges, schemeLevelClash, subject, subjectCode, updateMutation, voidMutation,
   type GradingScheme, type MentionBand, type Subject,
 } from "@eu/schools";
 import type { Mutation } from "@eu/sync";
@@ -53,7 +53,7 @@ async function writeScheme(c: Awaited<ReturnType<typeof ctx>>, next: GradingSche
 }
 
 /** The levels ticked on the scheme form (1-8). */
-const levelsFrom = (fd: FormData) => [...new Set(fd.getAll("levels").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 20))].sort((a, b) => a - b);
+const levelsFrom = (fd: FormData) => [...new Set(fd.getAll("levels").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL))].sort((a, b) => a - b);
 
 /** Removes a scheme. Its levels fall back to the school's fallback scheme (or the programme's, or DRC). Marks are kept. */
 export async function deleteScheme(fd: FormData) {

@@ -1,4 +1,4 @@
-import { activeOn, formatCdf, levelsOf, live, placesAsAt } from "@eu/schools";
+import { activeOn, formatCdf, levelsOf, live, MAX_LEVEL, placesAsAt } from "@eu/schools";
 import { t } from "@eu/core/i18n";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
@@ -174,7 +174,7 @@ export default async function Setup({ params, searchParams }: { params: Promise<
                   const used = !!l && classes.some((k) => k.level === l.level);
                   return (
                     <tr key={l ? `l${l.level}` : `new${i}`}>
-                      <td><input name={`lv_${i}`} type="number" min={1} max={20} step={1} inputMode="numeric" defaultValue={l?.level ?? ""} aria-label={tr("ux.levelNumber")} style={{ width: 70 }} /></td>
+                      <td><input name={`lv_${i}`} type="number" min={1} max={MAX_LEVEL} step={1} inputMode="numeric" defaultValue={l?.level ?? ""} aria-label={tr("ux.levelNumber")} style={{ width: 70 }} /></td>
                       <td><input name={`nm_${i}`} maxLength={40} defaultValue={l?.name ?? ""} placeholder={l ? undefined : tr("ux.levelsAddHint")} aria-label={tr("ux.levelNameCol")} /></td>
                       <td><input name={`sm_${i}`} type="checkbox" value="1" defaultChecked={l ? l.semesters : true} aria-label={tr("ux.levelSemesters")} /></td>
                       <td>{l && <input name={`rm_${i}`} type="checkbox" value="1" disabled={used} title={used ? tr("err.setup.levelInUse", { n: l.name }) : undefined} aria-label={tr("ux.levelRemove")} />}</td>

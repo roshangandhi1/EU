@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_LEVEL } from "./levels";
 
 /**
  * Schools domain model: the business fields of each record type, as zod schemas.
@@ -53,12 +54,12 @@ export const school = z.object({
   city: z.string().max(80).optional(),
   commune: z.string().max(80).optional(),
   /** The school's levels (classes, fees, marks), set by the admin. Null or empty = the DRC default list. */
-  levels: z.array(z.lazy(() => levelDef)).max(20).nullable().optional(),
+  levels: z.array(z.lazy(() => levelDef)).max(MAX_LEVEL).nullable().optional(),
 });
 export type School = z.infer<typeof school>;
 
 /** Level numbers: primary 1-6, 7e-8e (basic education, CTEB), then 9 and up (humanités, pédagogie...). */
-export const level = z.number().int().min(1).max(20);
+export const level = z.number().int().min(1).max(MAX_LEVEL);
 
 /**
  * One level a school runs: its number (1re année = 1, 7e = 7, 1re humanités = 9...), its name as

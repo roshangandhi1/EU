@@ -1,6 +1,12 @@
 import type { LevelDef, School, TermKind } from "./model";
 
 /**
+ * Highest level number accepted. Not a business rule (schools number levels as they like); only a
+ * guard so a typo such as "1-1000000" in a level range can't build a huge list.
+ */
+export const MAX_LEVEL = 999;
+
+/**
  * The levels a school runs. The admin sets them in Setup (number, name, trimesters or semesters);
  * a school that has not yet gets the DRC default: 1re-6e année on trimesters, then 7e-8e (CTEB)
  * and the four years of humanités on semesters. Phone-safe.
@@ -36,14 +42,14 @@ export const levelName = (levels: readonly LevelDef[], lvl: number): string | un
 export const termShort = (t: { kind?: TermKind | null; number: number }) => `${t.kind === "semester" ? "S" : "T"}${t.number}`;
 
 /**
- * Checks a level list from the admin: numbers 1-20, each once, names not empty. Returns the
+ * Checks a level list from the admin: numbers 1 to MAX_LEVEL, each once, names not empty. Returns the
  * cleaned list (sorted) or the problem.
  */
 export function checkLevels(rows: readonly LevelDef[]): { levels: LevelDef[] } | { error: "levels_empty" | "levels_duplicate" | "levels_invalid" } {
   if (rows.length === 0) return { error: "levels_empty" };
   const seen = new Set<number>();
   for (const r of rows) {
-    if (!Number.isInteger(r.level) || r.level < 1 || r.level > 20 || !r.name.trim() || r.name.length > 40) return { error: "levels_invalid" };
+    if (!Number.isInteger(r.level) || r.level < 1 || r.level > MAX_LEVEL || !r.name.trim() || r.name.length > 40) return { error: "levels_invalid" };
     if (seen.has(r.level)) return { error: "levels_duplicate" };
     seen.add(r.level);
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { id, level, type Synced } from "./model";
+import { MAX_LEVEL } from "./levels";
 
 /**
  * Marks ("notes") for primary schools: the grading scheme, subjects per level, marks, and the
@@ -36,7 +37,7 @@ export const gradingScheme = z.object({
    * The class levels this scheme grades. A level belongs to at most one scheme of a school. An
    * empty list means "every level no other scheme takes" (the school's fallback scheme).
    */
-  levels: z.array(level).max(8).default([]),
+  levels: z.array(level).max(MAX_LEVEL).default([]),
   /** One entry per trimester: number of periods (1-4) and whether it ends with an exam. */
   terms: z.array(z.object({ periods: z.number().int().min(1).max(4), exam: z.boolean() })).min(1).max(4),
   examFactor: z.number().min(0.5).max(10).multipleOf(0.5),
