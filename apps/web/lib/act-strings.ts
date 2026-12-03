@@ -18,6 +18,10 @@ export const actStrings = {
     sch: {
       title: "Schools",
       registers_missing: "{n} of {total} classes have no register for {date}",
+      registers_missing_days: "{n} of {total} class registers are late",
+      register_rule: "Morning registers are due by 17:00 the same day, afternoon registers by 11:00 the next school day.",
+      shift_day: "{shift}: {date}",
+      shift: { morning: "Morning", afternoon: "Afternoon" },
       attendance_low: "Attendance {pct}% over the last {days} school days",
       attendance_red: "Below 80%.",
       attendance_amber: "Below 90%.",
@@ -138,7 +142,7 @@ export const actStrings = {
     allClear: "Rien ne demande votre attention pour le moment.",
     more: "Afficher {n} de plus",
     sev: { critical: "Urgent", warning: "Bientôt", info: "À noter" },
-    count: { critical: "{n} urgents", warning: "{n} bientôt", info: "{n} à noter" },
+    count: { critical: "{n} urgent(s)", warning: "{n} bientôt", info: "{n} à noter" },
     stream: { schools: "Écoles", boreholes: "Forages", bamboo: "Bambou", miombo: "Miombo", forestry: "Opérations forestières", eu: "Contrat UE" },
     btn: {
       open: "Ouvrir", enter_registers: "Saisir les appels", see_attendance: "Voir les présences", see_pupil: "Voir l'élève", see_first: "Voir le premier élève",
@@ -148,6 +152,10 @@ export const actStrings = {
     sch: {
       title: "Écoles",
       registers_missing: "{n} classes sur {total} sans appel pour {date}",
+      registers_missing_days: "{n} appels de classe sur {total} en retard",
+      register_rule: "Appels du matin attendus avant 17 h le jour même, appels de l'après-midi avant 11 h le jour de classe suivant.",
+      shift_day: "{shift} : {date}",
+      shift: { morning: "Matin", afternoon: "Après-midi" },
       attendance_low: "Présence {pct} % sur les {days} derniers jours de classe",
       attendance_red: "Sous 80 %.",
       attendance_amber: "Sous 90 %.",

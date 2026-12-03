@@ -19,7 +19,7 @@ import { INDICATORS } from "./indicator-defs";
 import { loadPeriods, pickPeriods } from "./periods";
 import {
   addDays, attendanceBand, boreholeDown, chronicAbsence, daysBetween, localNow, registerDueDay, RULES, schoolDaysBack,
-  survivalCounts, triggerProgress, visitOverdue, weekFlag, type Severity,
+  registerDeadline, survivalCounts, triggerProgress, type Shift, visitOverdue, weekFlag, type Severity,
 } from "./attention-core";
 import { classLabel, studentName } from "@/app/[locale]/(app)/schools/[siteId]/labels";
 
@@ -47,8 +47,10 @@ export interface SchoolRow {
   name: string;
   href: string;
   pupils: number;
-  /** The school day whose registers should be in, and how many classes have theirs. */
+  /** The latest school day with registers due, the due day per shift, and how many classes have theirs. */
   dueDay: string | null;
+  dueDays: { morning: string | null; afternoon: string | null };
+  shiftsDue: Shift[];
   registersTaken: number;
   registersExpected: number;
   /** Today so far (before 17:00), when today is a school day. */
@@ -194,25 +196,38 @@ async function schoolsPart(me: Principal, locale: Locale, now: { date: string; h
     };
     const pupils = activeOn(d.enrolments, today, d.years).filter((e) => classes.some((c) => c.id === e.classId)).length;
 
-    // Registers for the day that should be complete.
-    const dueDay = registerDueDay(now, inSession);
-    let registersTaken = 0, registersExpected = 0;
-    if (dueDay) {
-      const expected = withPupils(dueDay);
-      const missing = expected.filter((id) => !classDay(id, dueDay, d.enrolments, absences, d.registers, d.years).taken);
-      registersExpected = expected.length;
-      registersTaken = expected.length - missing.length;
-      if (missing.length > 0) {
-        add({
-          id: `reg-${s.id}`, severity: dueDay === today ? "warning" : "critical", stream: "schools", place: s.name,
-          title: T("sch.registers_missing", { n: missing.length, total: expected.length, date: fmtDay(dueDay, locale) }),
-          detail: missing.slice(0, 8).map(label).join(", ") + (missing.length > 8 ? ` … +${missing.length - 8}` : ""),
-          href: `${base}/attendance?date=${dueDay}`, action: T("btn.enter_registers"),
-        });
-      }
+    // Registers that should be in by now: morning shift by 17:00 the same day, afternoon shift by
+    // 11:00 the next school day. Each class is judged on its own shift's latest due day.
+    const shiftOf = (id: string): Shift => (classes.find((c) => c.id === id)?.shift === "afternoon" ? "afternoon" : "morning");
+    const dueDays = { morning: registerDueDay(now, inSession, "morning"), afternoon: registerDueDay(now, inSession, "afternoon") };
+    const expectedPairs = (["morning", "afternoon"] as const).flatMap((sh) => {
+      const day = dueDays[sh];
+      return day ? withPupils(day).filter((id) => shiftOf(id) === sh).map((id) => ({ id, day, shift: sh })) : [];
+    });
+    const missing = expectedPairs.filter((x) => !classDay(x.id, x.day, d.enrolments, absences, d.registers, d.years).taken);
+    const registersExpected = expectedPairs.length;
+    const registersTaken = expectedPairs.length - missing.length;
+    const shiftsDue = [...new Set(expectedPairs.map((x) => x.shift))];
+    // The day the panel and links point at: the latest day with a register due.
+    const dueDay = [dueDays.morning, dueDays.afternoon].filter((x): x is string => !!x).sort().at(-1) ?? null;
+    if (missing.length > 0) {
+      // Late since today: soon. Late since an earlier day: urgent.
+      const urgent = missing.some((x) => registerDeadline(x.day, x.shift, inSession).date < today);
+      const oldest = missing.map((x) => x.day).sort()[0]!;
+      const days = [...new Set(missing.map((x) => x.day))];
+      add({
+        id: `reg-${s.id}`, severity: urgent ? "critical" : "warning", stream: "schools", place: s.name,
+        title: days.length === 1
+          ? T("sch.registers_missing", { n: missing.length, total: registersExpected, date: fmtDay(days[0]!, locale) })
+          : T("sch.registers_missing_days", { n: missing.length, total: registersExpected }),
+        detail: missing.slice(0, 8).map((x) => (days.length > 1 ? `${label(x.id)} (${fmtDay(x.day, locale)})` : label(x.id))).join(", ")
+          + (missing.length > 8 ? ` … +${missing.length - 8}` : "") + (shiftsDue.length > 1 || shiftsDue.includes("afternoon") ? ` · ${T("sch.register_rule")}` : ""),
+        href: `${base}/attendance?date=${oldest}&class=${missing[0]!.id}`, action: T("btn.enter_registers"),
+      });
     }
+    // Today so far, for registers not yet due.
     const isSchoolDay = schoolDaysBack(today, 1, inSession)[0] === today;
-    const todayPart = isSchoolDay && dueDay !== today
+    const todayPart = isSchoolDay && dueDays.morning !== today
       ? (() => {
           const ex = withPupils(today);
           return { expected: ex.length, taken: ex.filter((id) => classDay(id, today, d.enrolments, absences, d.registers, d.years).taken).length };
@@ -321,7 +336,7 @@ async function schoolsPart(me: Principal, locale: Locale, now: { date: string; h
     }
 
     rows.push({
-      siteId: s.id, name: s.name, href: base, pupils, dueDay, registersTaken, registersExpected, today: todayPart,
+      siteId: s.id, name: s.name, href: base, pupils, dueDay, dueDays, shiftsDue, registersTaken, registersExpected, today: todayPart,
       attendancePct, attendanceDays: counted, band, fees: { ...fees, pct: feePct }, arrearsPupils, overdue, chronic: chronic.length, neverRegistered: never.length,
     });
   }

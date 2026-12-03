@@ -110,7 +110,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                       <td>
                         <Link className={`${s.cellLink} ${regBad ? s["t-red"] : ""}`} href={`${r.href}/attendance${r.dueDay ? `?date=${r.dueDay}` : ""}`}>
                           {r.dueDay ? T("sch.reg_of", { n: r.registersTaken, total: r.registersExpected }) : "–"}
-                          {r.dueDay && <span className={s.sub}>{T("sch.reg_day", { date: fmtDay(r.dueDay, locale) })}</span>}
+                          {r.dueDay && (r.shiftsDue.length > 1 && r.dueDays.morning !== r.dueDays.afternoon
+                            ? r.shiftsDue.map((sh) => <span key={sh} className={s.sub}>{T("sch.shift_day", { shift: T(`sch.shift.${sh}`), date: fmtDay(r.dueDays[sh]!, locale) })}</span>)
+                            : <span className={s.sub}>{T("sch.reg_day", { date: fmtDay(r.dueDay, locale) })}</span>)}
                           {r.today && <span className={s.sub}>{T("sch.today_so_far", { n: r.today.taken, total: r.today.expected })}</span>}
                         </Link>
                       </td>
