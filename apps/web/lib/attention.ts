@@ -212,7 +212,7 @@ async function schoolsPart(me: Principal, locale: Locale, now: { date: string; h
     const dueDay = [dueDays.morning, dueDays.afternoon].filter((x): x is string => !!x).sort().at(-1) ?? null;
     if (missing.length > 0) {
       // Late since today: soon. Late since an earlier day: urgent.
-      const urgent = missing.some((x) => registerDeadline(x.day, x.shift, inSession).date < today);
+      const urgent = missing.some((x) => registerDeadline(x.day, x.shift).date < today);
       const oldest = missing.map((x) => x.day).sort()[0]!;
       const days = [...new Set(missing.map((x) => x.day))];
       add({
