@@ -4,6 +4,7 @@ import { isLocale, LOCALES, t } from "@eu/core/i18n";
 // Registers every module's strings (including the "ui" shell namespace) before any page renders.
 import "@/lib/registry";
 import { interTight } from "../fonts";
+import { APP_ICONS, APP_MANIFEST } from "@/lib/app-icons";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -21,7 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: { default: app, template: `%s · ${app}` },
     description: t(l, "ui.meta.description"),
-    icons: { icon: "/favicon.png" },
+    icons: APP_ICONS,
+    manifest: APP_MANIFEST,
   };
 }
 
