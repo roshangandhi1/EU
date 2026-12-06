@@ -199,15 +199,23 @@ export const addFeeItem = form((c, fd) => {
   return checked(c, "school.fee_item", fields, (f) => checkFeeItem(f as never));
 });
 
+/** A receipt book as typed: range, letters printed before the number (upper case), what it is for, who uses it ("*" = everyone). */
+const bookFields = (fd: FormData) => ({
+  firstNumber: int(fd, "firstNumber"), lastNumber: int(fd, "lastNumber"), assignedTo: str(fd, "assignedTo"),
+  prefix: str(fd, "prefix").toUpperCase().replace(/[^A-Z]/g, ""), name: str(fd, "bookName"),
+});
+
 export const addReceiptBook = form((c, fd) =>
-  checked(c, "school.receipt_book", { firstNumber: int(fd, "firstNumber"), lastNumber: int(fd, "lastNumber"), assignedTo: str(fd, "assignedTo") },
-    (f) => checkBook(f as never, c.d.receiptBooks)));
+  checked(c, "school.receipt_book", bookFields(fd), (f) => checkBook(f as never, c.d.receiptBooks)));
+
+/** The exemption's "fee" choice: one fee item, every fee (""), or every recurring fee ("recurring": monthly fees, not minerval). */
+const exemptionTarget = (v: string) => (v === "recurring" ? { feeItemId: null, appliesTo: "recurring" as const } : { feeItemId: orNull(v), appliesTo: null });
 
 export const addExemption = form((c, fd) => {
   const kind = str(fd, "kind");
   return checked(c, "school.exemption", {
     studentId: str(fd, "studentId"),
-    feeItemId: orNull(str(fd, "feeItemId")),
+    ...exemptionTarget(str(fd, "feeItemId")),
     kind,
     value: kind === "full" ? 0 : int(fd, "value") ?? 0,
     reason: str(fd, "reason"),
@@ -318,7 +326,7 @@ export const editFeeItem = form((c, fd) => {
 
 export const editReceiptBook = form((c, fd) => {
   const id = str(fd, "editId");
-  return edited(c, "school.receipt_book", c.d.receiptBooks, id, { firstNumber: int(fd, "firstNumber"), lastNumber: int(fd, "lastNumber"), assignedTo: str(fd, "assignedTo") },
+  return edited(c, "school.receipt_book", c.d.receiptBooks, id, bookFields(fd),
     (f) => checkBook(f as never, c.d.receiptBooks, id, c.d.payments));
 });
 
@@ -331,7 +339,7 @@ export const editExemption = form(async (c, fd) => {
   const prev = c.d.exemptions.find((x) => x.id === id && !x.voidedAt);
   if (!prev) return "not_found";
   const kind = str(fd, "kind");
-  const fields = { studentId: prev.studentId, feeItemId: orNull(str(fd, "feeItemId")), kind, value: kind === "full" ? 0 : int(fd, "value") ?? 0, reason: str(fd, "reason") };
+  const fields = { studentId: prev.studentId, ...exemptionTarget(str(fd, "feeItemId")), kind, value: kind === "full" ? 0 : int(fd, "value") ?? 0, reason: str(fd, "reason") };
   const parsed = schoolsEntities.find((e) => e.name === "school.exemption")!.schema.safeParse(fields);
   if (!parsed.success) return `invalid:${String(parsed.error.issues[0]?.path[0] ?? "")}`;
   const bad = checkExemption(fields as never);

@@ -1,4 +1,4 @@
-import { activeOn, formatCdf, levelsOf, live, MAX_LEVEL, placesAsAt } from "@eu/schools";
+import { activeOn, formatCdf, levelsOf, live, MAX_LEVEL, placesAsAt, SHARED_BOOK } from "@eu/schools";
 import { t } from "@eu/core/i18n";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
@@ -40,7 +40,7 @@ export default async function Setup({ params, searchParams }: { params: Promise<
   const freeLetters = "ABCDEFGHIJKLMNOPQRSTUVXYZ".split("").filter((l) => !tags.some((x) => x.tag === l));
   const freePhones = phones.filter((ph) => !tags.some((x) => x.phoneId === ph.id));
   const books = live(d.receiptBooks);
-  const holders = await userNames(books.map((b) => b.assignedTo).filter((id) => !staff.some((u) => u.id === id)));
+  const holders = await userNames(books.map((b) => b.assignedTo).filter((id) => id !== SHARED_BOOK && !staff.some((u) => u.id === id)));
   const staffName = (id: string) => staff.find((u) => u.id === id)?.name ?? holders.get(id) ?? tr("ux.unknownUser");
   const date = today();
   const optional = tr("common.optional");
@@ -370,16 +370,19 @@ export default async function Setup({ params, searchParams }: { params: Promise<
         <Section id="books" flush icon="receipt" title={tr("setup.receiptBooks")} description={tr("ux.booksDesc")} count={books.length}>
           <Flash sp={sp} tr={tr} section="books" />
           <Table flush rows={books} rowKey={(r) => r.id} empty={tr("ux.noneYet")} emptyIcon="receipt" columns={[
-            { key: "f", header: tr("setup.firstNumber"), numeric: true, render: (r) => r.firstNumber },
-            { key: "l", header: tr("setup.lastNumber"), numeric: true, render: (r) => r.lastNumber },
-            { key: "a", header: tr("setup.assignedTo"), render: (r) => staffName(r.assignedTo) },
+            { key: "n", header: tr("fimport.bookName"), render: (r) => r.name || <span className="muted">—</span> },
+            { key: "f", header: tr("setup.firstNumber"), numeric: true, render: (r) => `${r.prefix ?? ""}${r.firstNumber}` },
+            { key: "l", header: tr("setup.lastNumber"), numeric: true, render: (r) => `${r.prefix ?? ""}${r.lastNumber}` },
+            { key: "a", header: tr("setup.assignedTo"), render: (r) => (r.assignedTo === SHARED_BOOK ? <span className="pill info">{tr("fimport.sharedBook")}</span> : staffName(r.assignedTo)) },
             { key: "x", header: "", shrink: true, render: (r) => rowActions("books", "school.receipt_book", r.id) },
           ]} rowClass={editRow} />
           {staff.length === 0 ? <EmptyRow icon="user" title={tr("ux.noStaff")} /> : (() => {
             const fields = (r?: (typeof books)[number]) => <>
+              <Field span={6} label={tr("fimport.bookName")} optional={optional}><input name="bookName" maxLength={60} placeholder={tr("fimport.bookNamePh")} defaultValue={r?.name ?? ""} /></Field>
+              <Field span={6} label={tr("fimport.bookPrefix")} optional={optional} hint={tr("fimport.bookPrefixHint")}><input name="prefix" maxLength={4} pattern="[A-Za-z]{0,4}" autoCapitalize="characters" className="num-input" defaultValue={r?.prefix ?? ""} /></Field>
               <Field span={3} label={tr("setup.firstNumber")} error={tr("ux.numberError")}><input name="firstNumber" type="number" min={1} step={1} required className="num-input" defaultValue={r?.firstNumber} /></Field>
               <Field span={3} label={tr("setup.lastNumber")} error={tr("ux.numberError")}><input name="lastNumber" type="number" min={1} step={1} required className="num-input" defaultValue={r?.lastNumber} /></Field>
-              <Field span={6} label={tr("setup.assignedTo")}><select name="assignedTo" required defaultValue={r?.assignedTo ?? ""}><option value="" disabled>—</option>{staff.map((u) => <option key={u.id + u.role} value={u.id}>{u.name} · {t(locale, `ui.roles.${u.role}`)}</option>)}{r && !staff.some((u) => u.id === r.assignedTo) && <option value={r.assignedTo}>{staffName(r.assignedTo)}</option>}</select></Field>
+              <Field span={6} label={tr("setup.assignedTo")}><select name="assignedTo" required defaultValue={r?.assignedTo ?? ""}><option value="" disabled>—</option><option value={SHARED_BOOK}>{tr("fimport.sharedBookOption")}</option>{staff.map((u) => <option key={u.id + u.role} value={u.id}>{u.name} · {t(locale, `ui.roles.${u.role}`)}</option>)}{r && r.assignedTo !== SHARED_BOOK && !staff.some((u) => u.id === r.assignedTo) && <option value={r.assignedTo}>{staffName(r.assignedTo)}</option>}</select></Field>
             </>;
             const r = under(books);
             return r ? editForm("books", r.id, A.editReceiptBook, fields(r)) : add("books", tr("ux.addBook"), books.length === 0, A.addReceiptBook, fields());
@@ -404,7 +407,7 @@ export default async function Setup({ params, searchParams }: { params: Promise<
           <Flash sp={sp} tr={tr} section="exemptions" />
           <Table flush rows={exemptions} rowKey={(r) => r.id} empty={tr("ux.noneYet")} emptyIcon="tag" columns={[
             { key: "s", header: tr("fees.student"), render: (r) => { const s = students.get(r.studentId); return s ? <strong>{studentName(s)}</strong> : ""; } },
-            { key: "f", header: tr("setup.feeName"), render: (r) => items.find((i) => i.id === r.feeItemId)?.name ?? tr("feeGrid.allFees") },
+            { key: "f", header: tr("setup.feeName"), render: (r) => items.find((i) => i.id === r.feeItemId)?.name ?? (r.appliesTo === "recurring" ? tr("fimport.recurringFees") : tr("feeGrid.allFees")) },
             { key: "k", header: tr("setup.kind"), render: (r) => tr(`setup.kinds.${r.kind}`) },
             { key: "v", header: tr("setup.value"), numeric: true, render: (r) => (r.kind === "full" ? "—" : r.kind === "percent" ? `${r.value} %` : formatCdf(r.value, locale)) },
             { key: "r", header: tr("setup.reason"), render: (r) => r.reason },
@@ -414,7 +417,7 @@ export default async function Setup({ params, searchParams }: { params: Promise<
             const r = under(exemptions);
             const fields = (x?: (typeof exemptions)[number]) => <>
               <Field span={6} label={tr("fees.student")}>{x ? <input readOnly value={(() => { const s = students.get(x.studentId); return s ? `${studentName(s)} · ${s.studentNumber}` : ""; })()} /> : <select name="studentId" required defaultValue=""><option value="" disabled>—</option>{[...enrolled].sort((a, b) => studentName(a).localeCompare(studentName(b))).map((s) => <option key={s.id} value={s.id}>{studentName(s)} · {s.studentNumber}</option>)}</select>}</Field>
-              <Field span={6} label={tr("setup.feeName")}><select name="feeItemId" defaultValue={x?.feeItemId ?? ""}><option value="">{tr("feeGrid.allFees")}</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}{i.termId ? ` · ${termLabel(i.termId)}` : ""} · {yearLabel(i.academicYearId)}</option>)}</select></Field>
+              <Field span={6} label={tr("setup.feeName")}><select name="feeItemId" defaultValue={x?.feeItemId ?? (x?.appliesTo === "recurring" ? "recurring" : "")}><option value="">{tr("feeGrid.allFees")}</option><option value="recurring">{tr("fimport.recurringFees")}</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}{i.termId ? ` · ${termLabel(i.termId)}` : ""} · {yearLabel(i.academicYearId)}</option>)}</select></Field>
               <Field span={4} label={tr("setup.kind")}><select name="kind" defaultValue={x?.kind}>{(["full", "percent", "fixed"] as const).map((k) => <option key={k} value={k}>{tr(`setup.kinds.${k}`)}</option>)}</select></Field>
               <Field span={4} label={tr("setup.value")} hint={tr("ux.valueHint")}><input name="value" type="number" min={0} step={1} defaultValue={x?.value ?? 0} className="num-input" /></Field>
               <Field span={4} label={tr("setup.reason")}><input name="reason" required placeholder={tr("ph.reason")} defaultValue={x?.reason} /></Field>

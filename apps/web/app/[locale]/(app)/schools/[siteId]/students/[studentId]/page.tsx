@@ -194,7 +194,7 @@ export default async function Pupil({ params, searchParams }: { params: Promise<
             { key: "o", header: tr("pupil.outstanding"), numeric: true, render: (r) => (r.outstanding > 0 ? <strong className={r.dueOn < date ? "text-bad" : undefined}>{fc(r.outstanding)}</strong> : <span className="muted">0</span>) },
           ]} />
           {exemptions.length > 0 && (
-            <p className="pupil-note"><Icon name="tag" size={14} /> {tr("setup.exemptions")}{C}{exemptions.map((x) => `${items.find((i) => i.id === x.feeItemId)?.name ?? tr("feeGrid.allFees")} (${tr(`setup.kinds.${x.kind}`)}${x.kind === "percent" ? ` ${x.value} %` : x.kind === "fixed" ? ` ${fc(x.value)}` : ""}) – ${x.reason}`).join(" · ")}</p>
+            <p className="pupil-note"><Icon name="tag" size={14} /> {tr("setup.exemptions")}{C}{exemptions.map((x) => `${items.find((i) => i.id === x.feeItemId)?.name ?? (x.appliesTo === "recurring" ? tr("fimport.recurringFees") : tr("feeGrid.allFees"))} (${tr(`setup.kinds.${x.kind}`)}${x.kind === "percent" ? ` ${x.value} %` : x.kind === "fixed" ? ` ${fc(x.value)}` : ""}) – ${x.reason}`).join(" · ")}</p>
           )}
           <h3 className="fgroup pupil-sub">{tr("pupil.payments")}</h3>
           <Table flush rows={payments} rowKey={(r) => r.id} empty={tr("ux.noPayments")} emptyIcon="receipt" rowClass={(r) => (r.voidedAt ? "voided" : undefined)} columns={[

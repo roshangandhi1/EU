@@ -1,7 +1,8 @@
-import { activeOn, currentYear, dailyCollections, duplicateReceipts, formatCdf, live, enrolmentBalance, matchesReceipt, newestFirst, receiptLabel, levelsOf } from "@eu/schools";
+import { activeOn, currentYear, dailyCollections, duplicateReceipts, formatCdf, live, enrolmentBalance, matchesReceipt, newestFirst, paperLabel, receiptLabel, levelsOf } from "@eu/schools";
 import { t } from "@eu/core/i18n";
 import Link from "next/link";
 import { Field, Fields, FormFooter, Notice, RowMenu, Section, SubmitButton, Table } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { fmtDate, fmtMonth } from "../format";
 import { can, schoolFor, signedIn, today, tr as trFor } from "@/lib/schools";
 import { Flash, param, type SP } from "../../flash";
@@ -10,7 +11,7 @@ import { classLabel, studentName } from "../labels";
 import { NotSetUp } from "../not-set-up";
 import { correctPayment, redatePayment, voidPayment } from "./actions";
 import { PayForm } from "./pay-form";
-import { booksOf, suggestReceipt } from "./receipts";
+import { bookRange, booksOf, nextInBook, suggestReceipt } from "./receipts";
 
 export default async function Fees({ params, searchParams }: { params: Promise<{ locale: string; siteId: string }>; searchParams: SP }) {
   const p = await params;
@@ -50,7 +51,10 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
   const items = live(d.feeItems).filter((i) => i.academicYearId === year?.id);
   const myBooks = booksOf(me.user.id, d.receiptBooks);
   const suggested = suggestReceipt(me.user.id, d.receiptBooks, d.payments);
-  const ranges = myBooks.map((b) => `${b.firstNumber}–${b.lastNumber}`).join(", ");
+  const ranges = myBooks.map((b) => (b.name ? `${bookRange(b)} (${b.name})` : bookRange(b))).join(", ");
+  // One "next receipt" shortcut per book, so a school with a fees book and an enrolment book picks the right one.
+  const bookNext = myBooks.length > 1 ? myBooks.map((b) => ({ id: b.id, label: b.name || bookRange(b), next: nextInBook(b, d.payments) })).filter((b): b is { id: string; label: string; next: string } => !!b.next) : [];
+  const canImport = can(me, "payment.import", p.siteId);
 
   const saving = t(locale, "ui.form.saving");
   const monthTotal = daily.reduce((n, x) => n + x.total, 0);
@@ -108,6 +112,12 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
       <Flash sp={sp} tr={tr} />
       {dupes.length > 0 && <Notice tone="warning">{tr("fees.duplicates", { numbers: dupes.join(", ") })}</Notice>}
       {!year && <NotSetUp me={me} siteId={p.siteId} locale={locale} what="fees" />}
+      {canImport && year && (
+        <div className="list-head no-print" style={{ justifyContent: "flex-end" }}>
+          <Link className="btn secondary" href={`${base}/fees/import?kind=payments`}><Icon name="upload" size={16} />{tr("fimport.openPayments")}</Link>
+          <Link className="btn secondary" href={`${base}/fees/import?kind=exemptions`}><Icon name="upload" size={16} />{tr("fimport.openExemptions")}</Link>
+        </div>
+      )}
       {canPay && paperRequired && myBooks.length === 0 && !anyReceipt && (
         <Notice tone="warning">
           {canConfigure ? <>{tr("pay.noBookCan")} <Link href={`${base}/setup#books`}>{tr("pay.noBookLink")}</Link></> : tr("pay.noBookAsk")}
@@ -121,9 +131,9 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
             items={items.map((i) => ({ id: i.id, name: i.name, amount: fc(i.amount), levels: i.levels }))}
             d={{
               studentId: fromParams ? param(sp, "studentId") : "", amount: fromParams ? param(sp, "amount") : "",
-              receiptNumber: fromParams ? param(sp, "receiptNumber") : suggested ? String(suggested) : "",
+              receiptNumber: fromParams ? param(sp, "receiptNumber") : suggested ?? "",
               paidOn: param(sp, "paidOn"), today: date, items: param(sp, "items").split(",").filter(Boolean),
-            }} />
+            }} books={bookNext} />
         </Section>
       )}
 
@@ -191,7 +201,7 @@ export default async function Fees({ params, searchParams }: { params: Promise<{
             { key: "name", header: tr("fees.student"), render: (r) => { const s = students.get(r.studentId); return s ? <Link className="row-link" href={`${base}/students/${s.id}#fees`}><strong>{studentName(s)}</strong></Link> : tr("pupil.removed"); } },
             { key: "date", header: tr("common.date"), render: (r) => { const o = originalOf(r); return <>{fmtDate(r.paidOn, locale)}{o && <div className="muted small">{tr("fb.originalDate", { date: fmtDate(o, locale) })}</div>}</>; } },
             { key: "receipt", header: tr("fees.receiptCode"), render: (r) => <span className="mono">{receiptLabel(r)}</span> },
-            { key: "paper", header: tr("fees.paperNumber"), numeric: true, render: (r) => (r.receiptCode && r.receiptNumber !== null ? r.receiptNumber : <span className="muted">—</span>) },
+            { key: "paper", header: tr("fees.paperNumber"), numeric: true, render: (r) => <>{r.receiptCode && paperLabel(r) !== null ? paperLabel(r) : <span className="muted">—</span>}{r.imported && <div className="muted small">{tr("fimport.importedTag")}</div>}</> },
             { key: "amount", header: tr("fees.amount"), numeric: true, render: (r) => (r.voidedAt ? <s>{fc(r.amount)}</s> : <strong>{fc(r.amount)}</strong>) },
             {
               key: "void",

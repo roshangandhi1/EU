@@ -43,6 +43,11 @@ describe("dates and classes", () => {
     // Secondary levels 9+ (Roshan, 1 Dec: 9A failed to import).
     expect(readClass("9A")).toEqual({ level: 9, section: "A", shift: null });
     expect(readClass("10B")).toEqual({ level: 10, section: "B", shift: null });
+    // Levels 20+ (Aidan, 6 Dec: Nakhjavani 20A, Maternelle 21A-C, Alpha 22A-C were refused).
+    expect(readClass("20A")).toEqual({ level: 20, section: "A", shift: null });
+    expect(readClass("21C")).toEqual({ level: 21, section: "C", shift: null });
+    expect(readClass("22B")).toEqual({ level: 22, section: "B", shift: null });
+    expect(readClass("105A")).toEqual({ level: 105, section: "A", shift: null });
     expect(readClass("12e A")).toEqual({ level: 12, section: "A", shift: null });
   });
   const cls = (id: string, level: number, section: string, shift: "morning" | "afternoon" = "morning", academicYearId = "y1") => ({ id, level, section, shift, academicYearId, voidedAt: null });
@@ -134,8 +139,13 @@ describe("planImport", () => {
     expect(plan[1]!.pupil!.enrolledOn).toBe("2026-09-01");
   });
   it("refuses an enrolment date outside every school year, and a default class from another year", () => {
-    const plan = planImport(d, readPupilFile("NOM;Prénom;Sexe;Naissance;Date d'inscription\nA;B;F;2019;15/08/2026\nC;D;F;2019;\n", TODAY), { ...opts, defaultClassId: "old1a" });
+    const plan = planImport(d, readPupilFile("NOM;Prénom;Sexe;Naissance;Date d'inscription\nA;B;F;2019;15/05/2024\nC;D;F;2019;\n", TODAY), { ...opts, defaultClassId: "old1a" });
     expect(plan.map((r) => r.errors)).toEqual([["enrolledNoYear"], ["classOtherYear"]]);
+  });
+  it("puts a pupil registered in the holidays into the year starting next, from its first day", () => {
+    const plan = planImport(d, readPupilFile("NOM;Prénom;Sexe;Naissance;Classe;Date d'inscription\nA;B;F;2019;2A;15/08/2026\n", TODAY), opts);
+    expect(plan[0]!.errors).toEqual([]);
+    expect(plan[0]!.pupil).toMatchObject({ classId: "c2a", enrolledOn: "2026-09-01" });
   });
   it("does not match pupils this import already created (a resumed import)", () => {
     const plan = planImport(d, file, opts, new Set(["s1"]));

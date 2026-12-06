@@ -170,13 +170,20 @@ export const schoolExemptions = pgTable("school_exemptions", {
   kind: text("kind").notNull(), // full | percent | fixed
   value: integer("value").notNull(),
   reason: text("reason").notNull(),
+  /** "recurring": waives only fee-plan items (monthly fees), not one-off fees. Null = every item. */
+  appliesTo: text("applies_to"),
 });
 
 export const schoolReceiptBooks = pgTable("school_receipt_books", {
   ...syncColumns(),
   firstNumber: integer("first_number").notNull(),
   lastNumber: integer("last_number").notNull(),
+  /** A user id, or "*" when the whole school office shares the book. */
   assignedTo: text("assigned_to").notNull(),
+  /** Letters printed before the number ("P" for P398). */
+  prefix: text("prefix").notNull().default(""),
+  /** What the book is for ("Paiements", "Inscriptions"). */
+  name: text("name").notNull().default(""),
 });
 
 export const schoolPayments = pgTable(
@@ -190,6 +197,10 @@ export const schoolPayments = pgTable(
     receiptNumber: integer("receipt_number"),
     /** System receipt number, e.g. KIA-W-0042: school code, the device's letter, a running count. */
     receiptCode: text("receipt_code"),
+    /** The paper receipt as written when it is more than a number ("P398", or an imported "204 A"). */
+    receiptText: text("receipt_text"),
+    /** A past payment loaded by bulk import: its receipt may repeat and is not checked against books. */
+    imported: boolean("imported").notNull().default(false),
     feeItemIds: jsonb("fee_item_ids").$type<string[]>().notNull().default([]),
     /** A date correction: the payment this one replaces (voided, kept in the history). */
     correctsId: uuid("corrects_id"),

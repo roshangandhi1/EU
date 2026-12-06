@@ -1,4 +1,4 @@
-import { DEFAULT_LEVELS, levelsOf, type LevelDef, type Payment, type ReceiptBook, type School, type SchoolClass } from "@eu/schools/mobile";
+import { bookUsableBy, DEFAULT_LEVELS, levelsOf, receiptKey, type LevelDef, type Payment, type ReceiptBook, type School, type SchoolClass } from "@eu/schools/mobile";
 import { streamAccent } from "@eu/core/tokens";
 import type { Local } from "./data";
 
@@ -24,11 +24,16 @@ export function classLabel(c: Pick<SchoolClass, "level" | "section" | "shift"> &
 /** True when any of these labels is too long for three buttons in a row on a small phone. */
 export const longLabels = (labels: readonly string[]) => labels.some((l) => l.length > 6);
 
-/** The first receipt number in this person's books that no payment has used: what they will write next. */
-export function nextReceipt(userId: string, books: readonly Local<ReceiptBook>[], payments: readonly Local<Payment>[]): number | null {
-  const used = new Set(payments.filter((p) => !p.voidedAt).map((p) => p.receiptNumber));
-  for (const b of books.filter((x) => !x.voidedAt && x.assignedTo === userId).sort((x, y) => x.firstNumber - y.firstNumber))
-    for (let n = b.firstNumber; n <= b.lastNumber; n++) if (!used.has(n)) return n;
+/**
+ * The first receipt in this person's books (their own and the school's shared ones) that no payment
+ * has used: what they will write next, with the book's letters ("P398"). Imported old receipts don't count.
+ */
+export function nextReceipt(userId: string, books: readonly Local<ReceiptBook>[], payments: readonly Local<Payment>[]): string | null {
+  const used = new Set(payments.filter((p) => !p.voidedAt && !p.imported).map((p) => receiptKey(p)));
+  for (const b of books.filter((x) => !x.voidedAt && bookUsableBy(x, userId)).sort((x, y) => x.firstNumber - y.firstNumber)) {
+    const pre = (b.prefix ?? "").toUpperCase();
+    for (let n = b.firstNumber; n <= b.lastNumber; n++) if (!used.has(`${pre}${n}`)) return `${pre}${n}`;
+  }
   return null;
 }
 
