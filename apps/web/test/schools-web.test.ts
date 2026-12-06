@@ -58,12 +58,18 @@ describe("parsePupilLines", () => {
 describe("suggestReceipt", () => {
   const books = [row({ firstNumber: 2001, lastNumber: 2003, assignedTo: "u1" }), row({ firstNumber: 1001, lastNumber: 1100, assignedTo: "u2" }), row({ firstNumber: 3001, lastNumber: 3002, assignedTo: "u1" })];
   it("suggests the next number in the user's book, then moves to the next book, then null", () => {
-    expect(suggestReceipt("u1", books, [])).toBe(2001);
-    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2001 }), row({ receiptNumber: 1050 })])).toBe(2002);
-    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2003 })])).toBe(3001);
+    expect(suggestReceipt("u1", books, [])).toBe("2001");
+    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2001 }), row({ receiptNumber: 1050 })])).toBe("2002");
+    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2003 })])).toBe("3001");
     expect(suggestReceipt("u1", books, [row({ receiptNumber: 2003 }), row({ receiptNumber: 3001 }), row({ receiptNumber: 3002 })])).toBeNull();
-    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2001, voidedAt: "2026-11-01" })])).toBe(2001);
+    expect(suggestReceipt("u1", books, [row({ receiptNumber: 2001, voidedAt: "2026-11-01" })])).toBe("2001");
     expect(suggestReceipt("nobody", books, [])).toBeNull();
+  });
+  it("offers shared books to everyone, with their letters, and ignores imported old receipts", () => {
+    const shared = [row({ firstNumber: 398, lastNumber: 2000, assignedTo: "*", prefix: "P" }), row({ firstNumber: 447, lastNumber: 2000, assignedTo: "*", prefix: "I" })];
+    expect(suggestReceipt("anyone", shared, [])).toBe("P398");
+    expect(suggestReceipt("anyone", shared, [row({ receiptNumber: 398, receiptText: "P398" })])).toBe("P399");
+    expect(suggestReceipt("anyone", shared, [row({ receiptNumber: 398, receiptText: null, imported: true })])).toBe("P398");
   });
 });
 

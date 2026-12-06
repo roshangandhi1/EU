@@ -228,6 +228,7 @@ export default async function FeeSchedule({ params, searchParams }: { params: Pr
               <Field span={6} label={tr("setup.feeName")}>
                 <select name="feeItemId" defaultValue="">
                   <option value="">{tr("feeGrid.allFees")}</option>
+                  <option value="recurring">{tr("fimport.recurringFees")}</option>
                   {yearItems.map((i) => <option key={i.id} value={i.id}>{i.name} · {i.levels.join(", ")} · {fc(i.amount)}</option>)}
                 </select>
               </Field>

@@ -40,6 +40,8 @@ export function errorText(code: string, tr: Tr, extra: Record<string, string> = 
     invalid: tr("common.invalid"),
     not_in_assigned_book: tr("fees.notInBook"),
     already_used: tr("fees.alreadyUsed"),
+    receipt_text_mismatch: tr("fimport.receiptTextMismatch"),
+    import_forbidden: tr("fimport.importForbidden"),
     paper_receipt_required: tr("fees.paperRequired"),
     receipt_code_taken: tr("fees.codeTaken"),
     receipt_code_school: tr("fees.codeSchool"),

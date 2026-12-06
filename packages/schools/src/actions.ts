@@ -29,6 +29,11 @@ export const schoolsActions = {
   "payment.write": { stream: "schools", roles: all },
   /** Programme staff entering payments on behalf of a school are not tied to a receipt book of their own. */
   "payment.any_receipt": { stream: "schools", roles: managers },
+  /** Bulk import of past payments and exemptions from a spreadsheet (old receipts kept as written). */
+  "payment.import": {
+    stream: "schools", roles: [...managers, "headteacher"], configurable: true,
+    label: { en: "Import past payments and exemptions from a spreadsheet", fr: "Importer des paiements passés et des exonérations depuis un tableur" },
+  },
   "payment.void": { stream: "schools", roles: ["system_admin", "programme_manager", "headteacher"], configurable: true, label: { en: "Cancel a payment", fr: "Annuler un paiement" } },
   "conflict.resolve": { stream: "schools", roles: ["system_admin", "programme_manager", "stream_lead", "headteacher"] },
   "export.identifiable": { stream: "schools", roles: [...managers, "headteacher"] },

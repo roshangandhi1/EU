@@ -43,8 +43,9 @@ export default async function UsersPage({ params, searchParams }: { params: Prom
   }).filter((g) => g.opts.length > 0);
   const f = (k: string) => t(locale, `ui.form.${k}`);
   const keep = sp.err ? sp : {};
-  const RolePicker = ({ value = "" }: { value?: string }) => (
-    <Field span={12} label={`${u("users.role")} · ${u("users.scope")}`}>
+  const scopeValue = (r: { scopeType: string; scopeValue: string | null }) => (r.scopeType === "global" ? "global" : `${r.scopeType}:${r.scopeValue ?? ""}`);
+  const RolePicker = ({ value = "", label }: { value?: string; label?: string }) => (
+    <Field span={12} label={label ?? `${u("users.role")} · ${u("users.scope")}`}>
       <select name="roleScope" required defaultValue={value}>
         <option value="" disabled>—</option>
         {options.map((g) => (
@@ -93,7 +94,35 @@ export default async function UsersPage({ params, searchParams }: { params: Prom
                   </td>
                   <td>
                     <RowMenu label={f("more")} wide>
+                      <form action={usersAction}>
+                        <input type="hidden" name="locale" value={locale} /><input type="hidden" name="op" value="update" /><input type="hidden" name="userId" value={r.id} />
+                        <p className="rmenu-title">{u("users.editDetails")}</p>
+                        <Fields>
+                          <Field span={12} label={u("users.name")}><input name="name" required minLength={2} maxLength={120} autoComplete="off" defaultValue={r.name} /></Field>
+                          <Field span={12} label={u("users.email")}><input name="email" type="email" required autoComplete="off" defaultValue={r.email} /></Field>
+                          <Field span={12} label={t(locale, "common.language")}>
+                            <select name="userLocale" defaultValue={r.locale === "en" ? "en" : "fr"}><option value="fr">Français</option><option value="en">English</option></select>
+                          </Field>
+                        </Fields>
+                        <FormFooter><SubmitButton small icon="check" pending={f("saving")}>{u("users.saveDetails")}</SubmitButton></FormFooter>
+                      </form>
+                      {r.roles.length > 0 && (
+                        <form action={changeRoleAction(locale)}>
+                          <p className="rmenu-title">{u("users.changeRole")}</p>
+                          <Fields>
+                            <Field span={12} label={u("users.currentRole")}>
+                              <select name="assignmentId" required defaultValue={r.roles.length === 1 ? r.roles[0]!.id : ""}>
+                                {r.roles.length > 1 && <option value="" disabled>—</option>}
+                                {r.roles.map((ra) => <option key={ra.id} value={ra.id}>{roleLabel(ra.role)} — {scopeLabel(ra)}</option>)}
+                              </select>
+                            </Field>
+                            <RolePicker label={u("users.newRole")} value={r.roles.length === 1 ? `${r.roles[0]!.role}|${scopeValue(r.roles[0]!)}` : ""} />
+                          </Fields>
+                          <FormFooter><SubmitButton small variant="secondary" icon="pencil" pending={f("saving")}>{u("users.changeRoleGo")}</SubmitButton></FormFooter>
+                        </form>
+                      )}
                       <form action={addRoleAction(locale, r.id)}>
+                        <p className="rmenu-title">{u("users.addRole")}</p>
                         <Fields><RolePicker /></Fields>
                         <FormFooter><SubmitButton small icon="plus" pending={f("saving")}>{u("users.addRole")}</SubmitButton></FormFooter>
                       </form>
@@ -143,6 +172,14 @@ function createAction(locale: string) {
     "use server";
     const [role, scope] = String(fd.get("roleScope") ?? "").split("|");
     fd.set("role", role ?? ""); fd.set("scope", scope ?? ""); fd.set("op", "create"); fd.set("locale", locale);
+    await usersAction(fd);
+  };
+}
+function changeRoleAction(locale: string) {
+  return async (fd: FormData) => {
+    "use server";
+    const [role, scope] = String(fd.get("roleScope") ?? "").split("|");
+    fd.set("role", role ?? ""); fd.set("scope", scope ?? ""); fd.set("op", "changeRole"); fd.set("locale", locale);
     await usersAction(fd);
   };
 }

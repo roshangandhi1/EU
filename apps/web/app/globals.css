@@ -1005,3 +1005,19 @@ tr.row-editing > td { background: color-mix(in srgb, var(--gc-lime) 18%, transpa
 .map-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 [data-stream="forestry"] { --accent: var(--accent-bamboo); }
 .ops-note { margin: 0; padding: 0 20px 16px; }
+
+/* Pay form: one-tap "next receipt" per receipt book (P398 · Paiements, I447 · Inscriptions). */
+.receipt-books { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; font-weight: 650; cursor: pointer; }
+.chip-btn:hover { border-color: var(--gc-green); }
+.chip-btn.on { background: var(--gc-green-tint); border-color: var(--gc-green); }
+.rmenu-body .rmenu-title { margin: 0 0 8px; color: var(--text); font-weight: 650; font-size: 14px; }
+.rmenu.wide .rmenu-body { max-height: min(80vh, 760px); overflow-y: auto; }
+/* Fee import: notes on rows that are imported (fee not found, no receipt) and the page title. */
+.pi-notes { list-style: none; margin: 4px 0 0; padding: 0; color: var(--muted); font-size: 13px; }
+.pi-notes li { display: flex; gap: 6px; align-items: flex-start; }
+.pi-notes li + li { margin-top: 3px; }
+.pi-notes svg { flex: none; margin-top: 2px; color: var(--info); }
+.bulk-title { margin: 4px 0 6px; font-size: 20px; }
+/* An open row menu must not be clipped by the scrolling list or table around it. */
+.list-pane:has(.rmenu[open]), .table-wrap:has(.rmenu[open]), .table-scroll:has(.rmenu[open]) { overflow: visible; }

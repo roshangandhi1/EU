@@ -1,4 +1,4 @@
-import type { AcademicYear, Classroom, Exemption, FeeItem, FeePlan, Payment, ReceiptBook, SchoolClass, Synced, Term } from "@eu/schools";
+import { receiptKey, type AcademicYear, type Classroom, type Exemption, type FeeItem, type FeePlan, type Payment, type ReceiptBook, type SchoolClass, type Synced, type Term } from "@eu/schools";
 
 /**
  * Cross-field checks for Setup forms, run before a record is sent. Each problem names the fields
@@ -59,14 +59,18 @@ export function checkFeeItem(f: Pick<FeeItem, "levels" | "name">): Problem | nul
 }
 
 /** A book's range must be in order, of a realistic size, and not overlap another live book. */
-export function checkBook(f: Pick<ReceiptBook, "firstNumber" | "lastNumber">, books: readonly Synced<ReceiptBook>[], self?: string, payments: readonly Synced<Payment>[] = []): Problem | null {
+export function checkBook(f: Pick<ReceiptBook, "firstNumber" | "lastNumber" | "prefix">, books: readonly Synced<ReceiptBook>[], self?: string, payments: readonly Synced<Payment>[] = []): Problem | null {
   if (f.firstNumber > f.lastNumber) return p("bookOrder", ["lastNumber"]);
   if (f.lastNumber - f.firstNumber + 1 > 10_000) return p("bookSize", ["lastNumber"]);
-  const clash = liveRows(books, self).find((b) => b.firstNumber <= f.lastNumber && f.firstNumber <= b.lastNumber);
-  if (clash) return p("bookOverlap", ["firstNumber", "lastNumber"], { first: clash.firstNumber, last: clash.lastNumber });
-  // Editing a book: receipts already used from it must stay inside the new range.
+  // Books with different letters (P398…, I447…) may share numbers: P500 and I500 are different receipts.
+  const pre = (f.prefix ?? "").toUpperCase();
+  const clash = liveRows(books, self).find((b) => (b.prefix ?? "").toUpperCase() === pre && b.firstNumber <= f.lastNumber && f.firstNumber <= b.lastNumber);
+  if (clash) return p("bookOverlap", ["firstNumber", "lastNumber"], { first: `${pre}${clash.firstNumber}`, last: `${pre}${clash.lastNumber}` });
+  // Editing a book: receipts already used from it must stay inside the new range (and keep its letters).
   const old = self ? books.find((b) => b.id === self) : undefined;
-  const lost = old ? liveRows(payments).filter((x) => x.receiptNumber !== null && x.receiptNumber >= old.firstNumber && x.receiptNumber <= old.lastNumber && (x.receiptNumber < f.firstNumber || x.receiptNumber > f.lastNumber)) : [];
+  const oldPre = (old?.prefix ?? "").toUpperCase();
+  const lost = old ? liveRows(payments).filter((x) => !x.imported && x.receiptNumber !== null && receiptKey(x) === `${oldPre}${x.receiptNumber}` && x.receiptNumber >= old.firstNumber && x.receiptNumber <= old.lastNumber
+    && (x.receiptNumber < f.firstNumber || x.receiptNumber > f.lastNumber || oldPre !== pre)) : [];
   return lost.length ? p("bookCutsReceipts", ["firstNumber", "lastNumber"], { n: lost.length }) : null;
 }
 
