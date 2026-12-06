@@ -1,4 +1,4 @@
-import { activeOn, checkReceiptNumber, enrolmentBalance, formatCdf, newestFirst, nextReceiptCode, normaliseName, receiptLabel, tagForDevice, type Student } from "@eu/schools/mobile";
+import { activeOn, bookUsableBy, checkReceiptNumber, enrolmentBalance, parseReceipt, formatCdf, newestFirst, nextReceiptCode, normaliseName, receiptLabel, tagForDevice, type Student } from "@eu/schools/mobile";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { saveErrorKey } from "../../errors";
@@ -52,18 +52,21 @@ export function Fees({ session, data, onBack }: { session: Session; data: School
   const bal = student ? balOf(student.id) : null;
   const mine = student ? data.payments.filter((p) => p.studentId === student.id).sort(newestFirst) : [];
   const next = session.user ? nextReceipt(session.user.id, data.receiptBooks, data.payments) : null;
+  // Books with letters (P398, I447): the receipt field takes letters too.
+  const lettered = !!session.user && data.receiptBooks.some((b) => !b.voidedAt && !!b.prefix && bookUsableBy(b, session.user!.id));
 
   // Offer the next unused number from the person's receipt book: it is almost always the one in hand.
   useEffect(() => {
-    if (student && !receipt && next) setReceipt(String(next));
+    if (student && !receipt && next) setReceipt(next);
   }, [student, next]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     if (!student || !session.user || busy) return;
-    const a = Number(amount), r = receipt ? Number(receipt) : null;
+    // "P398" (a book with letters) or "398".
+    const a = Number(amount), ref = receipt ? parseReceipt(receipt) : null, r = ref ? ref.text : null;
     if (!Number.isInteger(a) || a <= 0) return setMsg({ field: "amount", text: t("ux.amountNeeded") });
-    if (r === null ? paperRequired : !Number.isInteger(r) || r <= 0) return setMsg({ field: "receipt", text: t("ux.receiptNeeded") });
-    const problem = r === null ? null : checkReceiptNumber(r, session.user.id, data.receiptBooks, data.payments);
+    if (receipt ? !ref : paperRequired) return setMsg({ field: "receipt", text: t("ux.receiptNeeded") });
+    const problem = ref === null ? null : checkReceiptNumber(ref, session.user.id, data.receiptBooks, data.payments);
     // System receipt number: school code, this phone's letter, next count. A phone without a letter
     // leaves it to the paper number (the school's setup gives each phone a letter).
     const code = tag ? nextReceiptCode(data.school.code, tag, data.payments) : null;
@@ -88,7 +91,7 @@ export function Fees({ session, data, onBack }: { session: Session; data: School
     if (!ok) return;
     setBusy(true);
     try {
-      await session.client.create("school.payment", data.school.siteId, { studentId: student.id, paidOn, amount: a, receiptNumber: r, receiptCode: code, feeItemIds: [] });
+      await session.client.create("school.payment", data.school.siteId, { studentId: student.id, paidOn, amount: a, receiptNumber: ref ? ref.number : null, receiptText: ref && ref.prefix ? ref.text : null, receiptCode: code, feeItemIds: [] });
       await session.localSaved();
       void session.syncNow();
       setAmount("");
@@ -108,7 +111,7 @@ export function Fees({ session, data, onBack }: { session: Session; data: School
     setAmount("");
     setReceipt("");
   };
-  const dirty = !!student && (amount !== "" || (receipt !== "" && receipt !== String(next ?? "")));
+  const dirty = !!student && (amount !== "" || (receipt !== "" && receipt !== (next ?? "")));
   const back = useLeaveGuard(dirty, () => (student ? pick(null) : onBack()), ask);
 
   return (
@@ -167,8 +170,8 @@ export function Fees({ session, data, onBack }: { session: Session; data: School
               <Txt weight={700} color={colors.gcGreen}>{t("ux.payAll", { amount: fmt(bal.balance) })}</Txt>
             </Pressable>
           )}
-          <Field label={paperRequired ? t("schools.fees.paperNumber") : `${t("schools.fees.paperNumber")} (${t("schools.common.optional")})`} icon="receipt" value={receipt} onChangeText={(v) => { setReceipt(v.replace(/\D/g, "")); setMsg(null); }} keyboardType="number-pad"
-            hint={next && String(next) === receipt ? t("ux.nextReceipt") : t("schools.fees.systemReceiptHint")} error={msg?.field === "receipt" ? msg.text : null} />
+          <Field label={paperRequired ? t("schools.fees.paperNumber") : `${t("schools.fees.paperNumber")} (${t("schools.common.optional")})`} icon="receipt" value={receipt} onChangeText={(v) => { setReceipt(lettered ? v.toUpperCase().replace(/[^A-Z0-9]/g, "") : v.replace(/\D/g, "")); setMsg(null); }} keyboardType={lettered ? "default" : "number-pad"} autoCapitalize="characters"
+            hint={next && next === receipt ? t("ux.nextReceipt") : t("schools.fees.systemReceiptHint")} error={msg?.field === "receipt" ? msg.text : null} />
           {mine.length > 0 && (
             <>
               <Txt variant="label" tone="muted">{t("schools.fees.recent")}</Txt>

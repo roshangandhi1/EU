@@ -118,12 +118,15 @@ export async function bulkExempt(fd: FormData) {
   const { me, locale, siteId, d, path } = await ctx(fd);
   const ids = [...new Set(fd.getAll("studentId").map(String))].filter((id) => d.students.some((s) => s.id === id));
   if (ids.length === 0) back(path, { error: "fee_pupils" });
-  const feeItemId = str(fd, "feeItemId") || null;
+  // "recurring" = every fee from a fee plan (monthly fees), not one-off fees such as minerval.
+  const recurring = str(fd, "feeItemId") === "recurring";
+  const feeItemId = recurring ? null : str(fd, "feeItemId") || null;
+  const appliesTo = recurring ? ("recurring" as const) : null;
   const kind = str(fd, "kind");
   const value = kind === "full" ? 0 : Number(str(fd, "value").replace(/\s/g, ""));
   const reason = str(fd, "reason").trim();
-  const already = new Set(live(d.exemptions).filter((e) => e.feeItemId === feeItemId && e.kind === kind && e.value === value).map((e) => e.studentId));
-  const fields = (studentId: string) => ({ studentId, feeItemId, kind, value, reason });
+  const already = new Set(live(d.exemptions).filter((e) => e.feeItemId === feeItemId && (e.appliesTo ?? null) === appliesTo && e.kind === kind && e.value === value).map((e) => e.studentId));
+  const fields = (studentId: string) => ({ studentId, feeItemId, appliesTo, kind, value, reason });
   const todo = ids.filter((id) => !already.has(id));
   if (todo.some((id) => !exemption.safeParse(fields(id)).success) || (kind === "percent" && value > 100)) back(path, { error: "invalid" });
   const bad = await apply(me, todo.map((id) => insertMutation("school.exemption", siteId, fields(id), { mutationId: newId(), recordId: newId() })), locale, siteId);

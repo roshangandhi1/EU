@@ -275,6 +275,12 @@ export const programmePeriods = pgTable("programme_periods", {
   tpaTo: date("tpa_to", { mode: "string" }),
   noteEn: text("note_en"),
   noteFr: text("note_fr"),
+  /**
+   * The contract lets the next assessment be engaged once this share of the period's total value
+   * is achieved (0.7 for period 2), and the date the programme plans to get there.
+   */
+  triggerShare: numeric("trigger_share", { mode: "number" }),
+  triggerOn: date("trigger_on", { mode: "string" }),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -291,6 +297,18 @@ export const programmePeriodIndicators = pgTable(
     validated: numeric("validated", { mode: "number" }),
     noteEn: text("note_en"),
     noteFr: text("note_fr"),
+    /** Units planned by the trigger date (the plan to reach the assessment trigger). */
+    plannedForTrigger: numeric("planned_for_trigger", { mode: "number" }),
+    /**
+     * Progress in this period entered by hand, for indicators the app does not measure (TVET,
+     * smallholders, school upgrades…): units achieved since the period began, not cumulative.
+     */
+    progress: numeric("progress", { mode: "number" }),
+    progressAsAt: date("progress_as_at", { mode: "string" }),
+    progressNote: text("progress_note"),
+    progressEvidenceUrl: text("progress_evidence_url"),
+    progressBy: text("progress_by"),
+    progressAt: timestamp("progress_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.periodN, t.code] })],
 );

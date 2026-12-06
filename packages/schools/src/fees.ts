@@ -1,10 +1,17 @@
 import { todayDrc } from "@eu/core";
-import type { AcademicYear, Enrolment, Exemption, FeeItem, Payment, ReceiptBook, SchoolClass, Synced } from "./model";
+import { SHARED_BOOK, type AcademicYear, type Enrolment, type Exemption, type FeeItem, type Payment, type ReceiptBook, type SchoolClass, type Synced } from "./model";
+
+/** Whether an exemption covers a fee item: that item, every item, or (appliesTo "recurring") every fee-plan item. */
+export function exemptionCovers(e: Pick<Exemption, "feeItemId" | "appliesTo">, itemId: string, planId: string | null | undefined): boolean {
+  if (e.feeItemId !== null) return e.feeItemId === itemId;
+  if (e.appliesTo === "recurring") return !!planId;
+  return true;
+}
 
 /** Amount a student owes for one fee item after exemptions (CDF, whole francs). */
-export function chargeFor(item: Pick<FeeItem, "amount">, itemId: string, exemptions: readonly Exemption[]): number {
+export function chargeFor(item: Pick<FeeItem, "amount"> & { planId?: string | null }, itemId: string, exemptions: readonly Exemption[]): number {
   let due = item.amount;
-  const applicable = exemptions.filter((e) => e.feeItemId === null || e.feeItemId === itemId);
+  const applicable = exemptions.filter((e) => exemptionCovers(e, itemId, item.planId));
   for (const e of applicable) {
     if (e.kind === "full") return 0;
     if (e.kind === "percent") due -= Math.round((item.amount * Math.min(e.value, 100)) / 100);
@@ -156,30 +163,61 @@ export function enrolmentBalance(
 
 export type ReceiptProblem = "not_in_assigned_book" | "already_used" | null;
 
+/** A paper receipt as typed: optional letters (a book's prefix), then the number. "P398", "p 398", "398". */
+export interface ReceiptRef { prefix: string; number: number; text: string }
+
+/** Reads a typed receipt ("P398", "P-398", "398"); null when it is not letters + a number. */
+export function parseReceipt(raw: string | number): ReceiptRef | null {
+  if (typeof raw === "number") return Number.isInteger(raw) && raw > 0 ? { prefix: "", number: raw, text: String(raw) } : null;
+  const m = /^([A-Za-z]{0,4})\s*[-.#]?\s*(\d{1,9})$/.exec(raw.trim());
+  if (!m) return null;
+  const n = Number(m[2]);
+  if (!(n > 0)) return null;
+  const prefix = m[1]!.toUpperCase();
+  return { prefix, number: n, text: `${prefix}${n}` };
+}
+
+/** How a receipt is compared for "already used": upper case, no spaces or dashes ("P398", "204A", "398"). */
+export function receiptKey(p: Pick<Payment, "receiptNumber"> & { receiptText?: string | null }): string | null {
+  const raw = p.receiptText ?? (p.receiptNumber !== null && p.receiptNumber !== undefined ? String(p.receiptNumber) : null);
+  return raw === null ? null : raw.toUpperCase().replace(/[\s\-.#]+/g, "");
+}
+
+/** Whether a user may write receipts from a book: their own, or one the whole school shares. */
+export const bookUsableBy = (b: Pick<ReceiptBook, "assignedTo">, userId: string) => b.assignedTo === userId || b.assignedTo === SHARED_BOOK;
+
+/** The live book a receipt falls in (matching prefix and range) among those the user may use. */
+export function bookOf(receipt: ReceiptRef, userId: string, books: readonly Synced<ReceiptBook>[]): Synced<ReceiptBook> | undefined {
+  return books.find(
+    (b) => !b.voidedAt && bookUsableBy(b, userId) && (b.prefix ?? "").toUpperCase() === receipt.prefix && receipt.number >= b.firstNumber && receipt.number <= b.lastNumber,
+  );
+}
+
 /**
- * Check a paper receipt number before saving a payment: it must fall in a receipt
- * book assigned to the user, and must not already be used by a non-voided payment.
+ * Check a paper receipt before saving a payment: it must fall in a receipt book the user may use
+ * (their own or a shared one, with the same prefix), and must not already be used by a non-voided
+ * payment. Imported past payments do not count: their old numbers may repeat.
  */
 export function checkReceiptNumber(
-  receiptNumber: number,
+  receipt: number | string | ReceiptRef,
   userId: string,
   books: readonly Synced<ReceiptBook>[],
   payments: readonly Synced<Payment>[],
 ): ReceiptProblem {
-  const inBook = books.some(
-    (b) => !b.voidedAt && b.assignedTo === userId && receiptNumber >= b.firstNumber && receiptNumber <= b.lastNumber,
-  );
-  if (!inBook) return "not_in_assigned_book";
-  if (payments.some((p) => !p.voidedAt && p.receiptNumber === receiptNumber)) return "already_used";
+  const r = typeof receipt === "object" ? receipt : parseReceipt(receipt);
+  if (!r || !bookOf(r, userId, books)) return "not_in_assigned_book";
+  const key = receiptKey({ receiptNumber: r.number, receiptText: r.text });
+  if (payments.some((p) => !p.voidedAt && !p.imported && receiptKey(p) === key)) return "already_used";
   return null;
 }
 
-/** Same paper receipt number on two non-voided payments: possible after two devices sync. */
-export function duplicateReceipts(payments: readonly Synced<Payment>[]): Map<number, string[]> {
-  const seen = new Map<number, string[]>();
+/** Same paper receipt on two non-voided payments: possible after two devices sync. Imported past payments are left out. */
+export function duplicateReceipts(payments: readonly Synced<Payment>[]): Map<string, string[]> {
+  const seen = new Map<string, string[]>();
   for (const p of payments) {
-    if (p.voidedAt || p.receiptNumber === null) continue;
-    seen.set(p.receiptNumber, [...(seen.get(p.receiptNumber) ?? []), p.id]);
+    const k = receiptKey(p);
+    if (p.voidedAt || p.imported || k === null) continue;
+    seen.set(k, [...(seen.get(k) ?? []), p.id]);
   }
   return new Map([...seen].filter(([, ids]) => ids.length > 1));
 }
@@ -229,13 +267,19 @@ export function nextReceiptCode(schoolCode: string, letter: string, payments: re
 }
 
 /** How a payment's receipt is shown: the system number, else (older payments) the paper number. */
-export const receiptLabel = (p: Pick<Payment, "receiptCode" | "receiptNumber">) => p.receiptCode ?? (p.receiptNumber !== null ? `#${p.receiptNumber}` : "—");
+export const receiptLabel = (p: Pick<Payment, "receiptCode" | "receiptNumber"> & { receiptText?: string | null }) =>
+  p.receiptCode ?? (paperLabel(p) !== null ? `#${paperLabel(p)}` : "—");
+
+/** The paper receipt as written ("P398", "204 A", "57"), or null when there is none. */
+export const paperLabel = (p: Pick<Payment, "receiptNumber"> & { receiptText?: string | null }): string | null =>
+  p.receiptText ?? (p.receiptNumber !== null && p.receiptNumber !== undefined ? String(p.receiptNumber) : null);
 
 /** Matches a search text against a payment's system or paper receipt number. */
-export function matchesReceipt(p: Pick<Payment, "receiptCode" | "receiptNumber">, q: string): boolean {
+export function matchesReceipt(p: Pick<Payment, "receiptCode" | "receiptNumber"> & { receiptText?: string | null }, q: string): boolean {
   const s = q.trim().toUpperCase().replace(/^#/, "");
   if (!s) return false;
-  return (!!p.receiptCode && p.receiptCode.includes(s)) || (p.receiptNumber !== null && String(p.receiptNumber) === s);
+  const key = s.replace(/[\s\-.#]+/g, "");
+  return (!!p.receiptCode && p.receiptCode.includes(s)) || (p.receiptNumber !== null && String(p.receiptNumber) === s) || receiptKey(p) === key;
 }
 
 /** Payments newest first: by date paid, then by receipt number. */

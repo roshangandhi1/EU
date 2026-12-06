@@ -272,8 +272,8 @@ export function readClass(raw: string): { level: number | null; section: string 
   let s = plain(raw);
   const shift: "morning" | "afternoon" | null = /apres ?-?midi|afternoon|soir/.test(s) ? "afternoon" : /matin|morning|avant ?-?midi/.test(s) ? "morning" : null;
   s = s.replace(/apres ?-?midi|afternoon|soir|matin(ee)?|morning|avant ?-?midi|vacation|shift/g, " ");
-  // Levels run past 8 (secondary 9, 10, ...): read the whole number, so "10A" is not level 1.
-  const lv = /(?<![0-9])(1[0-9]|[1-9])(?![0-9])(?:\s*(?:ere|er|re|eme|e|st|nd|rd|th)(?![a-z]))?/.exec(s);
+  // Levels run 1 to 999 (secondary 9, 10, ..., Maternelle 21, Alpha 22): read the whole number, so "21A" is not level 1.
+  const lv = /(?<![0-9])([1-9][0-9]{0,2})(?![0-9])(?:\s*(?:ere|er|re|eme|e|st|nd|rd|th)(?![a-z]))?/.exec(s);
   const level = lv ? Number(lv[1]) : null;
   if (lv) s = s.slice(0, lv.index) + " " + s.slice(lv.index + lv[0].length);
   s = s.replace(/\b(annee|annees|year|classe|class|primaire|primary|degre|grade|niveau|section)\b/g, " ");
@@ -340,8 +340,11 @@ export function planImport(d: SchoolLike, file: ReadFile, o: PlanOptions, skipId
   return file.rows.map(({ line, cells, errors: base, pupil }) => {
     const errors = [...base];
     if (!pupil) return { line, cells, status: "error", errors, matches: [] };
-    const enrolledOn = pupil.enrolledOn || o.defaultEnrolledOn;
-    const year = enrolledOn ? currentYear(d, enrolledOn) : undefined;
+    let enrolledOn = pupil.enrolledOn || o.defaultEnrolledOn;
+    let year = enrolledOn ? currentYear(d, enrolledOn) : undefined;
+    // Registered in the holidays (July, August) for the coming year: enrolled from its first day.
+    const coming = enrolledOn && !year ? yearStartingSoon(d, enrolledOn) : undefined;
+    if (coming) { year = coming; enrolledOn = coming.startsOn; }
     let classId = "";
     if (!pupil.enrolledOn && !o.defaultEnrolledOn) errors.push("enrolledMissing");
     else if (!year) errors.push("enrolledNoYear");
@@ -381,6 +384,12 @@ export function planImport(d: SchoolLike, file: ReadFile, o: PlanOptions, skipId
       pupil: { ...pupil, classId, academicYearId: year!.id, enrolledOn },
     };
   });
+}
+
+/** A school year starting within 92 days after a date (registration in the holidays before it). */
+export function yearStartingSoon(d: Pick<SchoolData, "years">, date: string) {
+  const limit = new Date(Date.parse(`${date}T00:00:00Z`) + 92 * 86_400_000).toISOString().slice(0, 10);
+  return d.years.filter((y) => !y.voidedAt && y.startsOn > date && y.startsOn <= limit).sort((a, b) => (a.startsOn < b.startsOn ? -1 : 1))[0];
 }
 
 /** Pupils saved per server call: small enough to finish well inside a serverless time limit. */

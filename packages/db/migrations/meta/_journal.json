@@ -169,6 +169,20 @@
       "when": 1796133373891,
       "tag": "0023_forestry_planting_labour",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796222390315,
+      "tag": "0024_eu_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796547065110,
+      "tag": "0025_receipts_imports",
+      "breakpoints": true
     }
   ]
 }

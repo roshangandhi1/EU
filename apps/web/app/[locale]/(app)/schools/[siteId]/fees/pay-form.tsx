@@ -13,13 +13,16 @@ const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").to
  * Record a payment from a paper receipt. The pupil is found by typing part of a name or the
  * student number; once chosen, the pupil's balance shows and the fee chips narrow to their level.
  */
-export function PayForm({ locale, siteId, pupils, items, d, l }: {
+export function PayForm({ locale, siteId, pupils, items, d, l, books = [] }: {
   locale: string; siteId: string; pupils: PayPupil[]; items: PayItem[];
+  /** With several receipt books: each book's next free receipt, offered as a one-tap fill. */
+  books?: { id: string; label: string; next: string }[];
   d: { studentId: string; amount: string; receiptNumber: string; paidOn: string; today: string; items: string[] };
   l: Record<string, string>;
 }) {
   const [picked, setPicked] = useState<PayPupil | null>(() => pupils.find((p) => p.id === d.studentId) ?? null);
   const [q, setQ] = useState("");
+  const [receipt, setReceipt] = useState(d.receiptNumber);
   const matches = useMemo(() => {
     const n = norm(q.trim());
     if (!n) return [];
@@ -62,10 +65,19 @@ export function PayForm({ locale, siteId, pupils, items, d, l }: {
             </span>
           )}
         </Field>
-        <Field span={3} label={l.receipt!} hint={l.receiptHint} error={l.numberError} optional={l.paperRequired ? undefined : l.optional}>
-          <input name="receiptNumber" inputMode="numeric" required={!!l.paperRequired} pattern="[0-9]+" className="num-input" defaultValue={d.receiptNumber} />
+        <Field span={books.length ? 6 : 3} label={l.receipt!} hint={l.receiptHint} error={l.numberError} optional={l.paperRequired ? undefined : l.optional}>
+          <input name="receiptNumber" required={!!l.paperRequired} pattern="[A-Za-z]{0,4} ?-?[0-9]+" className="num-input" value={receipt} onChange={(e) => setReceipt(e.target.value)} autoCapitalize="characters" />
+          {books.length > 0 && (
+            <span className="receipt-books">
+              {books.map((b) => (
+                <button key={b.id} type="button" className={receipt.toUpperCase().replace(/[\s-]/g, "") === b.next ? "chip-btn on" : "chip-btn"} onClick={() => setReceipt(b.next)} title={b.label}>
+                  {b.next} <span className="muted small">{b.label}</span>
+                </button>
+              ))}
+            </span>
+          )}
         </Field>
-        <Field span={3} label={l.paidOn!}><input name="paidOn" type="date" defaultValue={d.paidOn || d.today} max={d.today} required /></Field>
+        <Field span={books.length ? 6 : 3} label={l.paidOn!}><input name="paidOn" type="date" defaultValue={d.paidOn || d.today} max={d.today} required /></Field>
         {picked && (
           <div className={picked.owes ? "pay-balance owes" : "pay-balance"} role="status">
             <Icon name={picked.owes ? "alert" : "check"} size={16} />

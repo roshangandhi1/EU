@@ -8,6 +8,7 @@ import { publicMapStrings } from "@eu/maps";
 import { dashboardActions } from "./dashboard-actions";
 import { dashboardStrings } from "./dashboard-strings";
 import { settingsStrings } from "./settings-strings";
+import { actStrings } from "./act-strings";
 import { uiStrings } from "./ui-strings";
 
 /**
@@ -34,3 +35,4 @@ registerNamespace("publicmap", publicMapStrings);
 registerNamespace("dashboard", dashboardStrings);
 registerNamespace("ui", uiStrings);
 registerNamespace("settings", settingsStrings);
+registerNamespace("act", actStrings);

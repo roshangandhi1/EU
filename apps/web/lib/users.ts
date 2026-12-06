@@ -189,3 +189,50 @@ export async function setActive(db: Db, me: Principal, userId: string, active: b
     return { ok: true as const, code: active ? "reactivated" : "deactivated" };
   });
 }
+
+/**
+ * Corrects a user's details (a typo in the name, a new email, the app language). The password and
+ * sessions are left alone. A user holding a global role can only be edited by a system admin.
+ */
+export async function updateUser(db: Db, me: Principal, userId: string, input: { name: string; email: string; locale: string }): Promise<UsersResult> {
+  if (!canManage(me)) return fail("forbidden");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const email = input.email.trim().toLowerCase();
+  if (name.length < 2 || name.length > 120 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("invalid");
+  return (db as AnyDb).transaction(async (tx: AnyDb) => {
+    const g = await guardTarget(tx, me, userId);
+    if (g) return fail(g);
+    const [old] = await tx.select().from(users).where(eq(users.id, userId));
+    const [dupe] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email} and ${users.id} <> ${userId}`);
+    if (dupe) return fail("exists");
+    const locale = input.locale === "en" ? "en" : "fr";
+    if (old.name === name && old.email === email && old.locale === locale) return { ok: true as const, code: "unchanged" };
+    await tx.update(users).set({ name, email, locale }).where(eq(users.id, userId));
+    await audit(tx, me, userId, "details_changed", { name, email, locale }, { name: old.name, email: old.email, locale: old.locale });
+    return { ok: true as const, code: "updated" };
+  });
+}
+
+/**
+ * Changes one role assignment to another role and/or place in one step (e.g. school administrator →
+ * headteacher, or another school). Same rules as removing the old one and adding the new one.
+ */
+export async function changeRole(db: Db, me: Principal, assignmentId: string, role: string, scopeStr: string): Promise<UsersResult> {
+  if (!canManage(me)) return fail("forbidden");
+  const scope = await resolveScope(db, me, role, scopeStr);
+  if (!scope.ok) return fail(scope.code);
+  const d = db as AnyDb;
+  return d.transaction(async (tx: AnyDb) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(734220003)`);
+    const [r] = await tx.select().from(roleAssignments).where(eq(roleAssignments.id, assignmentId));
+    if (!r) return fail("not_found");
+    if ((r.role === "system_admin" || r.scopeType === "global") && !isSysAdmin(me)) return fail("forbidden");
+    if (r.role === role && r.scopeType === scope.type && (r.scopeValue ?? null) === scope.value) return { ok: true as const, code: "unchanged" };
+    const others = await tx.select().from(roleAssignments).where(eq(roleAssignments.userId, r.userId));
+    if (others.some((o: any) => o.id !== r.id && o.role === role && o.scopeType === scope.type && (o.scopeValue ?? null) === scope.value)) return fail("duplicate");
+    if (r.role === "system_admin" && role !== "system_admin" && (await activeAdminCount(tx, undefined, r.id)) === 0) return fail("last_admin");
+    await tx.update(roleAssignments).set({ role, scopeType: scope.type, scopeValue: scope.value }).where(eq(roleAssignments.id, assignmentId));
+    await audit(tx, me, r.userId, "role_changed", { assignmentId, role, scopeType: scope.type, scopeValue: scope.value }, { role: r.role, scopeType: r.scopeType, scopeValue: r.scopeValue });
+    return { ok: true as const, code: "role_changed" };
+  });
+}
