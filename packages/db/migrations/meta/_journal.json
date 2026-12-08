@@ -183,6 +183,13 @@
       "when": 1796547065110,
       "tag": "0025_receipts_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796731200000,
+      "tag": "0026_clear_gaf_pupils",
+      "breakpoints": true
     }
   ]
 }
