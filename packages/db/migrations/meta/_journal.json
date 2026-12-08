@@ -190,6 +190,13 @@
       "when": 1796731200000,
       "tag": "0026_clear_gaf_pupils",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796733600000,
+      "tag": "0027_erase_gaf_pupils",
+      "breakpoints": true
     }
   ]
 }
