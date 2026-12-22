@@ -14,9 +14,16 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
 ];
 
+/** The newest Android app: published by .github/workflows/android-release.yml, never expires. */
+const ANDROID_APK = "https://github.com/roshangandhi1/EU/releases/latest/download/gocongo.apk";
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@eu/core", "@eu/db", "@eu/sync", "@eu/forestry", "@eu/boreholes", "@eu/maps"],
   serverExternalPackages: ["ws", "@electric-sql/pglite"],
+  async redirects() {
+    // The address given to users. Temporary (307), so the file can move without breaking it.
+    return [{ source: "/app", destination: ANDROID_APK, permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
