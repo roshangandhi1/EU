@@ -51,6 +51,7 @@ One history in `packages/db/migrations`. Generate with `npm run db:generate` onl
 ## Android app (apps/mobile)
 
 - Expo SDK 58. It sits **outside** the root npm workspaces, so Vercel installs stay lean: run `npm ci` inside `apps/mobile`.
+- Download link for users: `https://eu2-roan.vercel.app/app`, which never expires. After an EAS build, put its version, versionCode and APK link in `apps/mobile/release.json` and merge: the `Android release` workflow copies the APK to a GitHub release (Expo deletes its own links after 14 days).
 - Metro resolves `@eu/core` and `@eu/sync` straight from `packages/` TypeScript source (`metro.config.js`). The app may import only browser-safe entry points: `@eu/core`, `@eu/core/i18n`, `@eu/core/tokens`, `@eu/sync/client`, `@eu/sync/sql-store`, and each module's `@eu/<module>/mobile` (phone-safe rules and strings, no database code; e.g. `@eu/schools/mobile`). Never import `@eu/sync/server` or `@eu/db`.
 - Storage: `SqlStore` (the same code the sync harness tests) over expo-sqlite with SQLCipher. The 256-bit key is generated on first launch and kept in secure storage.
 - Sign-in: email and password once online, which registers the phone and gets a 180-day device token. After that, a 4–6 digit PIN. Five wrong PINs force an online sign-in, and unsynced work is kept. A different user cannot sign in while the previous user's work is unsynced. A revoked device is wiped.

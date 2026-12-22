@@ -1,0 +1,67 @@
+name: Android release
+
+# Expo deletes its APK links after 14 days. This copies the APK named in apps/mobile/release.json to
+# a GitHub release, which never expires. https://eu2-roan.vercel.app/app always sends people to the
+# newest one.
+#
+# To publish a new version: put its version, versionCode and Expo APK link in release.json and merge.
+# A pull request only downloads and checks the file; merging to main publishes it.
+on:
+  pull_request:
+    paths: [apps/mobile/release.json, .github/workflows/android-release.yml]
+  push:
+    branches: [main]
+    paths: [apps/mobile/release.json, .github/workflows/android-release.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read release.json
+        id: rel
+        run: |
+          for k in version versionCode url; do
+            echo "$k=$(jq -er ".$k" apps/mobile/release.json)" >> "$GITHUB_OUTPUT"
+          done
+      - name: Download the APK
+        env:
+          URL: ${{ steps.rel.outputs.url }}
+        run: curl -fsSL --retry 3 -o gocongo.apk "$URL"
+      - name: Check it is the right app and version
+        env:
+          VERSION: ${{ steps.rel.outputs.version }}
+          VERSION_CODE: ${{ steps.rel.outputs.versionCode }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify gocongo.apk
+          line=$("$tools/aapt2" dump badging gocongo.apk | sed -n 1p)
+          echo "$line"
+          ls -l gocongo.apk
+          sha256sum gocongo.apk
+          [[ "$line" == *"name='cd.gocongo.eu'"* ]]
+          [[ "$line" == *"versionCode='$VERSION_CODE'"* ]]
+          [[ "$line" == *"versionName='$VERSION'"* ]]
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.rel.outputs.version }}
+          VERSION_CODE: ${{ steps.rel.outputs.versionCode }}
+        run: |
+          tag="android-$VERSION-$VERSION_CODE"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" gocongo.apk --clobber
+          else
+            gh release create "$tag" gocongo.apk --target "$GITHUB_SHA" --latest \
+              --title "GoCongo $VERSION (Android)" --notes "Android app, version $VERSION (build $VERSION_CODE)."
+          fi
