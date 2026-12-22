@@ -1,7 +1,17 @@
+import { ServerAddress } from "@eu/sync/server-address";
 import Constants from "expo-constants";
 
-/** Server the phone syncs with. Set per build in app.json → extra.apiBase. */
-export const API_BASE: string = (Constants.expoConfig?.extra?.apiBase as string | undefined) ?? "https://eu2-roan.vercel.app";
+/**
+ * Addresses of the server the phone syncs with, in the order to try them. All lead to the same
+ * server; some networks block one of them. Set per build in app.json → extra.apiBases.
+ */
+const API_BASES = (Constants.expoConfig?.extra?.apiBases as [string, ...string[]] | undefined) ?? ["https://eu2-roan.vercel.app"];
+export const server = new ServerAddress(API_BASES, {
+  probe: async (base, signal) => {
+    const res = await fetch(`${base}/api/public-settings`, { signal });
+    return res.ok && typeof ((await res.json()) as { showPassword?: unknown }).showPassword === "object";
+  },
+});
 export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
 
 /** How often the app tries to sync while open. */

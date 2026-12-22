@@ -1,6 +1,6 @@
 import type { RoleAssignment } from "@eu/core";
 import { DeviceRevokedError, type Transport } from "@eu/sync/client";
-import { API_BASE, APP_VERSION } from "./config";
+import { APP_VERSION, server } from "./config";
 
 export class ApiError extends Error {
   constructor(
@@ -30,13 +30,15 @@ async function post<T>(path: string, body: unknown, bearer?: string): Promise<T>
 
 async function call<T>(method: "GET" | "POST", path: string, body: unknown, bearer?: string): Promise<T> {
   let res: Response;
+  const base = await server.get();
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(`${base}${path}`, {
       method,
       headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
       ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
+    server.failed(base);
     throw new ApiError(0, "offline");
   }
   const date = Date.parse(res.headers.get("date") ?? "");

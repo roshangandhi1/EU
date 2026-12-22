@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { canLoadDemo, mainRoleKey, MODULES, modulesFor, type ModuleKey } from "../access";
-import { API_BASE } from "../config";
+import { server } from "../config";
 import { LocaleContext, useT } from "../i18n";
 import { openModule, useModuleCounts, type ModuleCounts } from "../modules/field";
 import type { Session } from "../session";
@@ -207,7 +207,7 @@ function EmptyModule({ session, module, counts, onBack }: { session: Session; mo
           <Txt center>{t(EMPTY_KEY[module])}</Txt>
           <Txt center variant="small" tone="muted">{t("app.emptyAskAdmin")}</Txt>
         </EmptyState>
-        {canLoadDemo(session.roles) && <Button label={t("app.openWeb")} onPress={() => void Linking.openURL(`${API_BASE}/${locale}/${WEB_PATH[module]}`)} />}
+        {canLoadDemo(session.roles) && <Button label={t("app.openWeb")} onPress={() => void Linking.openURL(`${server.current}/${locale}/${WEB_PATH[module]}`)} />}
         <Button kind="secondary" icon="sync" label={session.status.running ? t("sync.syncing") : t("app.syncAgain")} disabled={session.status.running} onPress={() => void session.syncNow()} />
       </Card>
       {total === 0 && canLoadDemo(session.roles) && <DemoCard session={session} />}

@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
     "./client": "./src/client.ts",
+    "./server-address": "./src/server-address.ts",
     "./memory-store": "./src/memory-store.ts",
     "./sql-store": "./src/sql-store.ts"
   },
