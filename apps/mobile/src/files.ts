@@ -4,7 +4,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { API_BASE } from "./config";
+import { server } from "./config";
 import { DeviceRevokedError } from "@eu/sync/client";
 import { SessionEndedError } from "./api";
 import type { Drafts } from "./drafts";
@@ -184,9 +184,11 @@ export class EvidenceFiles {
       // React Native's fetch streams a file from its URI when given { uri, name, type }.
       form.append("file", { uri: r.path, name: `${r.id}.jpg`, type: "image/jpeg" } as unknown as Blob);
       let res: Response;
+      const base = await server.get();
       try {
-        res = await fetch(`${API_BASE}/api/files`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+        res = await fetch(`${base}/api/files`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
       } catch {
+        server.failed(base);
         break; // offline: try again next sync
       }
       const body = (await res.json().catch(() => ({}))) as { status?: string; reason?: string; error?: string };

@@ -2,12 +2,12 @@
   "expo": {
     "name": "GoCongo",
     "slug": "gocongo-eu",
-    "version": "0.8.4",
+    "version": "0.8.5",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
       "package": "cd.gocongo.eu",
-      "versionCode": 13,
+      "versionCode": 14,
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",
@@ -52,7 +52,7 @@
       ]
     ],
     "extra": {
-      "apiBase": "https://eu2-roan.vercel.app",
+      "apiBases": ["https://eu2-roan.vercel.app", "https://eu.gocongo.cd"],
       "eas": {
         "projectId": "3360412d-5e27-4140-abf3-d3335d34f729"
       }
